@@ -3,8 +3,9 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(26);
-insert into auth.users (id) values ('00000000-0000-0000-0000-000000000301'), ('00000000-0000-0000-0000-000000000302');
-insert into auth.users (id, invited_at) values ('00000000-0000-0000-0000-000000000303', now());
+-- Auth sets created_at on every real account; a bare insert here leaves it null, so the tests set it.
+insert into auth.users (id, created_at) values ('00000000-0000-0000-0000-000000000301', now()), ('00000000-0000-0000-0000-000000000302', now());
+insert into auth.users (id, invited_at, created_at) values ('00000000-0000-0000-0000-000000000303', now(), now());
 insert into auth.users (id, created_at) values ('00000000-0000-0000-0000-000000000304', now() - interval '3 days');
 
 -- Signed out, nothing here is callable, and counts take only a well-formed tag.
