@@ -25,9 +25,12 @@ Since 2026-11-27 the source is public under AGPL-3.0. Prices, the provider accou
 - **D12 Pricing** (decided 2026-11-05, launch step 1; free tier widened 2026-11-06 by D16).
   Free: the workspace, with live agents and routines through your own AI model (D16).
   Pro: a monthly or yearly subscription for live agents and routines on our hosted model, with a fair-use daily limit and a 14-day trial that needs no card.
-  Prices and the demand test are private.
+  Prices were private until 2026-12-04, when Carlos approved the marketing plan: the landing page and the app's Pro card now show them, with a founding first year. The demand test's numbers stay private.
   Since 2026-11-09 routines are model calls too (agents-design D43), so they count against the same daily replies.
   Since 2026-11-27 (Carlos, with open signups) an account that signs itself up starts on Free, and the hosted model is invite-only: an account invited from the admin page starts the 14-day trial (migration `20261127180000_open_signups.sql`), since the free Workers AI budget covers about 70 replies a day for everyone.
+  Since 2026-12-04 (Carlos, marketing plan) a Free account that never had a trial may ask for it (`ProOffer.tsx` in Settings → Account, Settings → AI model and Ready; `request_trial`), and the admin page starts it (`start_requested_trial`), so people without an API key can try the agents.
+  Any signed-in account may also reserve Pro's founding year, which charges nothing and lets us email it when Pro opens (`reserve_pro`, `cancel_pro_reservation`, migration `20261204120000_pro_interest.sql`).
+  Until payments open (step 6), trial requests and reservations are the demand signal, read per link (D8).
 - **D2 Frontend.**
   Host the PWA and the landing page on Cloudflare Pages, free plan.
   Keep them off the VPS: Pages serves the service worker from its global network, and the app stays up if the VPS goes down.
@@ -61,6 +64,8 @@ Since 2026-11-27 the source is public under AGPL-3.0. Prices, the provider accou
   - **Workers AI** ([pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)): 10,000 Neurons a day free. The pricing page says they reset at 00:00 UTC, but the account behaves as a rolling 24-hour window: on 2026-11-19 it refused with error 4006 at 00:20 and 01:30 UTC with nothing spent that UTC day, and was free again about 24 hours after the last spend. `@cf/openai/gpt-oss-120b` costs 31,818 Neurons per million input tokens and 68,182 per million output tokens.
     - Cloudflare doesn't keep inputs or outputs after a standard inference request and doesn't train on them ([data usage](https://developers.cloudflare.com/workers-ai/platform/data-usage/)). AI Gateway logging or caching would store them, so leave those off.
     - Cloudflare's [DPA](https://www.cloudflare.com/cloudflare-customer-dpa/) is part of its standard agreement.
+    - **Workers Paid for the trial weeks** (Carlos, 2026-12-04, marketing plan): about 7 trial users at once fit the free 10,000 Neurons, so the account moves to Workers Paid ($5 a month, then $0.011 per 1,000 Neurons past the free daily 10,000) with a budget of about €20 a month through 17 Jan 2027.
+      The function's shared cap rises to 50,000 Neurons a day (`caps.ts`), at most about $18 a month, and the per-account share stays 2,000. The Cloudflare account is shared with ForexTradingTools, so the plan applies to both. Review it at the go/no-go on 18 Jan 2027.
   - **Capacity, measured 2026-11-04.**
     A throwaway agent loop ran 20 typical requests on Workers AI `@cf/openai/gpt-oss-120b` against the demo workspace.
     It had a ~250-token system prompt, four tools (`read_notes`, `list_tasks`, `propose_tasks`, `complete_tasks`), `reasoning_effort: "low"`, at most 3 tool calls and a 900-token cap.
@@ -101,7 +106,8 @@ Since 2026-11-27 the source is public under AGPL-3.0. Prices, the provider accou
   Umami on CapRover for the landing page and conversions.
   Umami custom events for in-app funnels.
   Changed 2026-11-09 for the app: getting started is measured with anonymous per-day counts in our own database instead (`public.usage_counts`, `count_usage`, `src/usage.ts`, agents-design D42), with no cookies or identifiers, so the app needs no analytics script or consent banner.
-  Read them with the service role: `select day, event, count from public.usage_counts order by day desc, event`.
+  Read them with the service role: `select day, event, source, count from public.usage_counts order by day desc, event`.
+  Since 2026-12-04 each count carries the tag of the link that brought the device (`source`: `utm_source`, with `:utm_content` when set, kept 30 days on the device by `src/source.ts`), and an account made within a day of such a visit keeps it (`public.account_sources`), so sign-ups, trial requests and reservations read per link: admin page, Operations → Interest in Pro, and `dev/admin/report.ts` for the weekly mail to marketing.
 - **D9 Errors.** Sentry, free plan, in a separate organization with EU data storage so Workbench doesn't share the ForexTradingTools error quota.
 - **D10 Backups** (built 2026-11-06).
   A nightly encrypted `pg_dump` of the hosted database to Cloudflare R2 (free tier), protected against overwrite/deletion for 30 days and automatically expired after 31.
@@ -207,6 +213,7 @@ Since 2026-11-27 the source is public under AGPL-3.0. Prices, the provider accou
    - `public.waitlist` keeps the addresses that joined; nobody can read it through the API, and the admin page invites from it (step 5).
    - Each signup stored `source` = `<utm_source>:<utm_content>:<hero|footer>` (migration `20261105150430_waitlist_source.sql`). Visits come from Cloudflare Web Analytics.
    - Since 2026-11-27 the page sends people to the app and the GitHub repo instead; the `waitlist` Edge Function and `landing/waitlist.js` are gone. Promotion plans and the founder offer are private.
+   - Since 2026-12-04 it also shows Pro's price with Try Pro free for 14 days (the app's `?do=pro` opens Settings → Account) and Try the demo (`?demo`: the demo workspace in the tab's memory, nothing saved, agents offline), and its one script, `landing/source.js`, hands a visit's `utm_source` and `utm_content` on to the app's links (D8).
 3. **Prepare the app for strangers.**
    - ~~Replace the demo seed with onboarding and empty states.~~ Done 2026-11-05 (Carlos chose the smallest option): a never-saved workspace starts with five empty areas (Everyday, Health, Family, Finance, Career) and Atlas, whose welcome explains the first step (note → attach → ask for next steps → approve).
      The existing empty states cover Today, tasks and resources.
@@ -262,6 +269,7 @@ Since 2026-11-27 the source is public under AGPL-3.0. Prices, the provider accou
    - Business registration and tax notes are private.
 8. **Measure.** Track signup, activation (first project, first real agent reply), week-1 retention, trial-to-paid conversion, and LLM tokens per user.
 9. **Launch in stages.** Open to everyone since 2026-11-27 with own models only; the hosted model stays invite-only until paid LLM usage is affordable, since the free LLM tiers (D6) can't support more.
+   Since 2026-12-04 Free accounts may ask for its trial, which the admin page starts one by one (D12).
 
 ## Not free
 
@@ -277,8 +285,8 @@ Since 2026-11-27 the source is public under AGPL-3.0. Prices, the provider accou
   Accounts move records off the device (D15), but file bodies stay on it.
   Account data is backed up nightly (D10), so up to a day of changes can be lost.
 - **R2 LLM capacity and cost.**
-  The spike measured 55 Neurons a reply (D6); the live engine averaged 111 on the demo workspace, so Workers AI's free tier covers about 90 replies a day, and the function's global cap stops at 8,000 Neurons (about 72).
-  Per-user caps: 20 replies and 2,000 Neurons a day, so four heavy accounts at most can spend the shared budget; opening signups still needs paid inference or a much smaller free allowance.
+  The spike measured 55 Neurons a reply (D6); the live engine averaged 111 on the demo workspace, so Workers AI's free tier covers about 90 replies a day. The function's global cap stopped at 8,000 Neurons (about 72) until 2026-12-04, and at 50,000 (about 450) since, on Workers Paid (D6).
+  Per-user caps: 20 replies and 2,000 Neurons a day, so 25 heavy accounts at most can spend the shared budget; Free accounts reach it only through a trial the admin page starts (D12).
   Routines will use the same budget once they're real.
   Growth means paid inference (about $0.0012 a reply at 111 Neurons).
   Cost grows with how much an agent can see and with history (capped at 12 messages).

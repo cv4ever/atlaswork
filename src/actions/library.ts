@@ -28,6 +28,8 @@ export class LibraryActions extends CrewActions {
    * is gone.
    */
   runLaunch = (intent: LaunchIntent) => {
+    // Interest in Pro is counted where it's shown (reservations and trial requests), not on the way in.
+    if (intent.kind === "pro") return this.openSettings("account");
     countUsage(intent.kind === "share" ? "share_opened" : intent.kind === "open" ? "push_opened" : `shortcut_${intent.kind}`);
     if (intent.kind === "open") return this.openConversation(intent.thread);
     if (intent.kind === "note") return this.newNote();

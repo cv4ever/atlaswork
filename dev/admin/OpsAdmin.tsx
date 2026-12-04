@@ -1,14 +1,15 @@
 // The admin page's Operations section: the hosted project's figures, read by this dev server with the service-role key
 // (ops.ts), never by the browser. Without the key it says how to start the server with one. Each part reports its own
-// failure, so a missing table leaves the rest readable. Warnings come first: budgets and caps close to running out.
-// The waitlist's Invite sends Supabase's invite email, after a confirmation per address.
+// failure, so a missing table leaves the rest readable. Warnings come first: budgets and caps close to running out, and
+// trials waiting to start. The waitlist's Invite sends Supabase's invite email, and a trial request's Start trial starts
+// the hosted model's 14 days (launch plan step 2), each after a confirmation per address.
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { CircleAlert, KeyRound, MailPlus, RefreshCw } from "lucide-react";
 import { formatDate } from "../../src/dates.ts";
 import { usageEvents } from "../../src/usage.ts";
 import { post } from "./api.ts";
-import type { Counts, OpsReport, Panel, Waitlist } from "./ops.ts";
+import type { Counts, Interest, OpsReport, Panel, Waitlist } from "./ops.ts";
 
 /** Getting started in the order a person meets it (src/OnboardingDialog.tsx), for the funnel. */
 const funnel = ["onboarding_shown", "onboarding_domains", "onboarding_crew", "onboarding_model", "onboarding_ready", "onboarding_finished"] as const;
@@ -20,6 +21,7 @@ const families: [string, Record<string, string>][] = [
   ["Getting started", { onboarding_shown: "Saw the first run", onboarding_domains: "Picked domains", onboarding_crew: "Picked a crew", onboarding_model: "Chose who answers",
     onboarding_ready: "Reached Ready", onboarding_finished: "Finished", onboarding_skipped: "Skipped", own_domain_added: "Named a domain", starter_built: "Built a starter project" }],
   ["Who answers", { own_model_connected: "Connected their own model" }],
+  ["Interest in Pro", { demo_opened: "Opened the demo", trial_requested: "Asked for the trial", pro_reserved: "Reserved the founding year", pro_unreserved: "Took a reservation back" }],
   ["Replies", { agent_replied: "Agents replied", agent_cant: "Said they can't, proposing nothing" }],
   ["Linked folders", { folder_linked: "Linked a folder", folder_reconnected: "Reconnected one", folder_unlinked: "Unlinked one", files_searched: "Searched files", file_read: "Read a file", file_reply: "Replied from files" }],
   ["Memory", { memory_saved: "Saved", memory_replaced: "Corrected", memory_undone: "Undone", memory_forgotten: "Forgotten from Briefing",
@@ -103,6 +105,14 @@ export default function OpsAdmin() {
             <p className="admin-lede">By plan: {Object.entries(accounts.byPlan).map(([plan, count]) => `${plan} ${count}`).join(", ") || "none"}.</p>
             <Recent heads={["Email", "Plan", "Joined", "Last sign-in"]} rows={accounts.recent.map((row) => [row.email, row.plan, when(row.created), row.lastSignIn ? when(row.lastSignIn) : "Never"])} empty="No accounts yet." />
           </>}</Part>
+          <Part title="Interest in Pro" panel={report.interest}>{(interest) => <>
+            <div className="admin-figures">
+              <Figure value={interest.requests.length} label="asked for the trial" note={`${interest.requests.filter((row) => !row.started).length} waiting to start`} />
+              <Figure value={interest.reserved} label="founding years reserved" note={`${interest.reservedWeek} in 7 days`} />
+            </div>
+            <TrialRequests requests={interest.requests} />
+            <BySource rows={interest.bySource} days={report.counts.ok ? report.counts.value.days.length : 14} />
+          </>}</Part>
           <Part title="Live replies" panel={report.replies}>{(replies) => {
             const today = replies.days.at(-1)!;
             return <>
@@ -176,6 +186,8 @@ function Alerts({ report }: { report: Extract<OpsReport, { configured: true }> }
   }
   if (report.accounts.ok && report.accounts.value.trialsEnding)
     alerts.push(`${report.accounts.value.trialsEnding} ${report.accounts.value.trialsEnding === 1 ? "trial ends" : "trials end"} within 7 days.`);
+  const waiting = report.interest.ok ? report.interest.value.requests.filter((row) => !row.started).length : 0;
+  if (waiting) alerts.push(`${waiting} ${waiting === 1 ? "account is" : "accounts are"} waiting for the trial they asked for: Interest in Pro → Start trial.`);
   if (!alerts.length) return null;
   return <ul className="admin-alerts" role="status">{alerts.map((alert) => <li key={alert}><CircleAlert size={16} aria-hidden="true" />{alert}</li>)}</ul>;
 }
@@ -246,6 +258,65 @@ function WaitlistTable({ entries }: { entries: Waitlist["entries"] }) {
       {entries.length > 8 && <button type="button" className="quiet-button" onClick={() => setAll(!all)}>{all ? "Show the newest 8" : `Show all ${entries.length}`}</button>}
     </>
   );
+}
+
+/** Trial requests, newest first; one not started yet gets Start trial, after a confirmation. */
+function TrialRequests({ requests }: { requests: Interest["requests"] }) {
+  const [asking, setAsking] = useState("");
+  const [state, setState] = useState<Record<string, "starting" | "started" | string>>({});
+  if (!requests.length) return <p className="admin-lede">Nobody has asked for the trial yet.</p>;
+  const start = async (email: string) => {
+    setAsking("");
+    setState((now) => ({ ...now, [email]: "starting" }));
+    try { await post("/api/admin/trial", { email }); setState((now) => ({ ...now, [email]: "started" })); }
+    catch (cause) { setState((now) => ({ ...now, [email]: cause instanceof Error ? cause.message : "Starting failed." })); }
+  };
+  return (
+    <div className="admin-table-wrap">
+      <table className="admin-table">
+        <thead><tr><th scope="col">Email</th><th scope="col">Link</th><th scope="col">Asked</th><th scope="col">Trial</th></tr></thead>
+        <tbody>{requests.map((row) => {
+          const now = state[row.email];
+          return (
+            <tr key={row.email}>
+              <th scope="row">{row.email}</th><td>{row.source || "direct"}</td><td>{when(row.at)}</td>
+              <td className="admin-invite">
+                {row.started || now === "started" ? <small>{row.started ? `Started ${when(row.started)}` : "Started"}</small>
+                  : now === "starting" ? <small role="status">Starting…</small>
+                  : asking === row.email ? <span role="group" aria-label={`Start ${row.email}'s trial`}>
+                    <small>14 days of the hosted model, from now?</small>
+                    <button type="button" className="primary-button" onClick={() => void start(row.email)}>Start trial</button>
+                    <button type="button" className="quiet-button" onClick={() => setAsking("")}>Cancel</button></span>
+                  : <>{now && <small className="admin-status" data-error>{now}</small>}
+                    <button type="button" className="quiet-button" onClick={() => setAsking(row.email)}>Start trial…</button></>}
+              </td>
+            </tr>
+          );
+        })}</tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Per link tag: the accounts it brought and what they did since, beside the period's anonymous counts under it. */
+function BySource({ rows, days }: { rows: Interest["bySource"]; days: number }) {
+  if (!rows.length) return null;
+  const heads = ["Accounts", "Own model", "Asked for trial", "Trial started", "Reserved"];
+  const counted = { demo_opened: "Opened the demo", onboarding_shown: "Saw the first run", onboarding_finished: "Finished it" };
+  return <>
+    <h3 className="admin-sub">By link</h3>
+    <div className="admin-table-wrap">
+      <table className="admin-table">
+        <thead><tr><th scope="col">Link</th>{heads.map((head) => <th key={head} scope="col" className="admin-num">{head}</th>)}
+          {Object.values(counted).map((label) => <th key={label} scope="col" className="admin-num" title={`Anonymous count over ${days} days`}>{label}</th>)}</tr></thead>
+        <tbody>{rows.map((row) => (
+          <tr key={row.source}><th scope="row">{row.source}</th>
+            {[row.signups, row.ownModel, row.requested, row.started, row.reserved].map((value, at) => <td key={at} className="admin-num">{number.format(value)}</td>)}
+            {Object.keys(counted).map((event) => <td key={event} className="admin-num">{number.format(row.counts[event] ?? 0)}</td>)}</tr>))}</tbody>
+      </table>
+    </div>
+    <p className="admin-lede">Accounts, models, trials and reservations count since the start; the last columns are anonymous moments over {days} days under each link&rsquo;s tag. A link is <code>utm_source</code>, with <code>:utm_content</code> when set.</p>
+  </>;
 }
 
 function Recent({ heads, rows, empty }: { heads: string[]; rows: string[][]; empty: string }) {

@@ -17,11 +17,12 @@ Made in Portugal by Carlos Oliveira. Contact: hello@atlaswork.app.
 ## Data and AI
 
 - Signed in, notes and tasks live in your account and sync across devices; attached files stay on the device that added them. Full backup export at any time.
-- Agents answer through the AI provider you connect (OpenRouter, OpenAI, Anthropic or any OpenAI-compatible API), billed by that provider. A reply sends only your message, the recent conversation and the notes and tasks that agent may read.
+- On Free, agents answer through the AI provider you connect (OpenRouter, OpenAI, Anthropic or any OpenAI-compatible API), billed by that provider. On Pro and its 14-day trial they answer on Atlaswork's own model (Cloudflare Workers AI, with Groq standing in), neither of which keeps or trains on what it reads. A reply sends only your message, the recent conversation and the notes and tasks that agent may read.
 
 ## Status
 
-- Open to everyone: sign in with Google or email. Free with an AI model of your own. Source code: https://github.com/cv4ever/atlaswork.
+- Open to everyone: sign in with Google or email, or try the demo without signing up at https://app.atlaswork.app/?demo. Free with an AI model of your own. Source code: https://github.com/cv4ever/atlaswork.
+- Pro: €8 a month or €72 a year once it opens; not on sale yet. Free accounts can ask for a 14-day trial, and founding members who reserve pay €48 for their first year, with no charge until Pro opens.
 
 ## Pages
 

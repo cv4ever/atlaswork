@@ -33,6 +33,8 @@ import { ResourcePeek, ResourceTabs } from "./ResourceTabs.tsx";
 import { skin } from "./skin.ts";
 import StatusBar from "./StatusBar.tsx";
 import { sessionStore } from "./storage.ts";
+import { memorySessions } from "./demoTour.ts";
+import DemoBar from "./DemoBar.tsx";
 import { tabTitle, todayDate } from "./view.ts";
 import { setReloadGuard, takeUpdated, updates } from "./update.ts";
 import WorkbenchShell from "./WorkbenchShell.tsx";
@@ -316,14 +318,15 @@ function Screen() {
 /**
  * `portrait` is a picture for the profile; without one it's drawn from the name (`profileAvatar`). `away` is the signed-in
  * account's away settings (agents-design D54); `outbox` its notes waiting for a connection (D56); `readJobs` reads its
- * jobs (D76). Signed in, Apply and Undo of a tidy go through the account's agent function (D79).
+ * jobs (D76). Signed in, Apply and Undo of a tidy go through the account's agent function (D79). `demo` is the demo you
+ * can try without signing up (demoTour.ts): its look stays in the tab and its note shows.
  */
-export default function App({ store, engine, signedIn = false, portrait, away = null, outbox = null, readJobs }: {
+export default function App({ store, engine, signedIn = false, portrait, away = null, outbox = null, readJobs, demo = false }: {
   store: WorkspaceStore; engine: AgentEngine; signedIn?: boolean; portrait?: string; away?: Away | null; outbox?: Outboxed | null;
-  readJobs?: (path: string) => Promise<Record<string, unknown>[]>;
+  readJobs?: (path: string) => Promise<Record<string, unknown>[]>; demo?: boolean;
 }) {
-  const [app] = useState(() => createAppServices({
-    store, engine, sessions: sessionStore, signedIn, portrait, away, readJobs,
+  const [app] = useState(() => ({ demo, ...createAppServices({
+    store, engine, sessions: demo ? memorySessions : sessionStore, signedIn, portrait, away, readJobs,
     tidy: signedIn && account ? createTidyAsk((body) => account!.agent(body)) : null,
     // An agent without Google Calendar access may ask for it in a chat (D83), signed in, where a connection can live.
     ...signedIn && calendarOffered && { offers: { calendar: true as const } },
@@ -331,7 +334,7 @@ export default function App({ store, engine, signedIn = false, portrait, away = 
       read: () => new URL(location.href),
       write: (url, mode) => window.history[mode === "push" ? "pushState" : "replaceState"](null, "", url),
     },
-  }));
+  }) }));
   const { workbench, ui, actions, shell } = app;
   const loaded = useSyncExternalStore(app.view.subscribe, () => app.view.get() !== null);
   const loadError = useSyncExternalStore(workbench.subscribe, () => workbench.getSnapshot().loadError);
@@ -438,6 +441,7 @@ export default function App({ store, engine, signedIn = false, portrait, away = 
     );
   return (
     <AppContext value={app}>
+      {demo && <DemoBar />}
       <Upkeep />
       <Screen />
       <AppDialogs />

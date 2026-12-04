@@ -6,6 +6,15 @@ export type Release = { day: string; title: string; changes: string[] };
 
 export const changelog: Release[] = [
   {
+    day: "2026-12-04",
+    title: "Try Pro for 14 days, without an API key",
+    changes: [
+      "Settings → Account shows Pro: agents and routines on Atlaswork's own model, no API key or provider account. On Free, ask for a 14-day trial there, or on Atlaswork's card in Settings → AI model; this page shows the days left once it starts.",
+      "Pro isn't on sale yet. Reserve its founding year from the same card: nothing is charged, we'll email you when Pro opens, and you can take the reservation back.",
+      "Anyone can try the demo workspace at app.atlaswork.app/?demo without signing up. Nothing there is saved, and your own workspace stays as it was.",
+    ],
+  },
+  {
     day: "2026-11-27",
     title: "Your crew in nine styles, and a top bar that folds away",
     changes: [

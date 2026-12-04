@@ -10,7 +10,7 @@ import { join } from "node:path";
 import type { Plugin } from "vite";
 import { createTrust, devOrigins, readBody, RequestError } from "../trust.ts";
 import { runCases } from "./compare.ts";
-import { invite, readOps } from "./ops.ts";
+import { invite, readOps, startTrial } from "./ops.ts";
 import { listingLimits } from "./limits.ts";
 import { agentDefaultsIn, checkLine, checkPatch, checkTemplate, commandTextsIn, editAtlas, editCommandText, editLimit, editString, editSuggestion, limitsIn, stringsIn, suggestionNames } from "./source.ts";
 
@@ -155,10 +155,10 @@ export function adminPlugin(logins: string[], tailnetHost?: string): Plugin {
           if (route === "/api/admin/status")
             return void res.end(JSON.stringify({ workersAi: !!process.env.WORKERS_AI_TOKEN, operations: !!(base && key) } satisfies AdminStatus));
           if (route === "/api/admin/ops") return void res.end(JSON.stringify(await readOps(base, key)));
-          if (route === "/api/admin/invite") {
+          if (route === "/api/admin/invite" || route === "/api/admin/trial") {
             const { email } = JSON.parse(body || "{}") as { email?: unknown };
             if (typeof email !== "string" || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new RequestError(400, "That isn't an email address.");
-            return void res.end(JSON.stringify(await invite(base, key, email)));
+            return void res.end(JSON.stringify(await (route === "/api/admin/invite" ? invite : startTrial)(base, key, email)));
           }
           if (route === "/api/admin/agent") return void res.end(JSON.stringify(save(root, body)));
           if (route === "/api/admin/line") return void res.end(JSON.stringify(saveLine(root, body)));

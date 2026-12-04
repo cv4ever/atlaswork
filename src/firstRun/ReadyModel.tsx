@@ -10,6 +10,7 @@ import { OwnModelSection } from "../OwnModelSettings.tsx";
 import { caps } from "../../supabase/functions/agent/caps.ts";
 import { countUsage } from "../usage.ts";
 import { Tip } from "../Popups.tsx";
+import { ProOffer } from "../ProOffer.tsx";
 
 /** Where Ready's model row sends you: Settings → AI model, or Account to sign in first. */
 export type ModelTab = "model" | "account";
@@ -41,7 +42,7 @@ export function ReadyModel({ onModel, onLeave }: { onModel: (tab: ModelTab) => v
   const [chosen, setChosen] = useState<Way>();
   const days = standing?.plan === "trial" ? trialDaysLeft(standing.trialEndsAt, now) : 0;
   const plan = standing?.plan === "pro" ? "pro" : days > 0 ? "trial" : standing ? "none" : "unknown";
-  // Atlaswork's model is invite-only (launch plan D12), so an account without it starts on OpenRouter's card.
+  // Atlaswork's model needs Pro or its trial (launch plan D12), so an account without it starts on OpenRouter's card.
   const shown = chosen ?? (inUse === "hosted" && plan === "none" ? "openrouter" : inUse) ?? "hosted";
   const [keyKind, setKeyKind] = useState<"openai" | "anthropic">(own?.provider === "anthropic" ? "anthropic" : "openai");
   const go = (tab: ModelTab) => { countUsage("onboarding_model"); onModel(tab); };
@@ -62,7 +63,7 @@ export function ReadyModel({ onModel, onLeave }: { onModel: (tab: ModelTab) => v
   }
   const ways: { way: Way; icon: ReactNode; title: string; line: string; disabled?: boolean }[] = [
     { way: "hosted", icon: <Sparkles size={18} />, title: "Atlaswork",
-      line: plan === "pro" ? "Included with Pro" : plan === "trial" ? `Free for ${days} more ${days === 1 ? "day" : "days"}` : "Invite only" },
+      line: plan === "pro" ? "Included with Pro" : plan === "trial" ? `Free for ${days} more ${days === 1 ? "day" : "days"}` : "Pro · 14 days free" },
     { way: "openrouter", icon: <Link2 size={18} />, title: "OpenRouter", line: "1 click · free and paid models" },
     { way: "key", icon: <KeyRound size={18} />, title: "API key", line: "OpenAI-compatible or Anthropic" },
     localModel ? { way: "local", icon: <MessageCircle size={18} />, title: "ChatGPT", line: `Your ${localModel.label} · this device only` }
@@ -91,8 +92,9 @@ export function ReadyModel({ onModel, onLeave }: { onModel: (tab: ModelTab) => v
             <div><dt>Replies</dt><dd>{caps.replies} a day, all agents together, routines included</dd></div>
             <div><dt>Resets</dt><dd>00:00 UTC, {resets}</dd></div>
             <div><dt>Model</dt><dd>One for every agent, no choice of model or thinking</dd></div>
-            <div><dt>{plan === "pro" ? "Plan" : "Afterwards"}</dt><dd>{plan === "pro" ? "Pro" : "Invite only for now; a model of your own works on any plan"}</dd></div>
+            <div><dt>{plan === "pro" ? "Plan" : "Afterwards"}</dt><dd>{plan === "pro" ? "Pro" : "Pro, or a model of your own on any plan"}</dd></div>
           </dl>
+          {standing && plan !== "trial" && <ProOffer standing={standing} />}
         </div>
       ) : (
         <div className="model-detail">

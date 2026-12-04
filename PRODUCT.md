@@ -14,7 +14,7 @@ An installable PWA (React, TypeScript, Vite) at app.atlaswork.app, used on deskt
 
 Individuals organising their own life: notes, tasks and projects across areas such as Everyday, Health, Family, Finance and Career. They return to the app daily to capture, plan and review, and want AI help without giving an assistant free rein over their records.
 
-Since 2026-11-27 the app is open to everyone and its source is public (AGPL-3.0). New accounts answer through an AI model of their own; Atlaswork's hosted model is invite-only.
+Since 2026-11-27 the app is open to everyone and its source is public (AGPL-3.0). New accounts answer through an AI model of their own; Atlaswork's hosted model comes with Pro or its 14-day trial, which a Free account may ask for (since 2026-12-04). Pro isn't on sale yet: accounts may reserve its founding year with no charge. A demo without signing up opens at app.atlaswork.app/?demo.
 
 ## Product Purpose
 

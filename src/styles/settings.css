@@ -145,6 +145,16 @@
 .usage-meter { position: relative; flex: none; width: 140px; height: 10px; overflow: hidden; border-radius: var(--radius-pill); background: var(--recessed); box-shadow: inset 0 0 0 1px var(--line); }
 .usage-meter > i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--accent); transition: width var(--motion-settle) var(--ease-settle); }
 .usage-meter[data-full] > i { background: var(--ochre); }
+/* Pro before it's on sale (ProOffer.tsx): price, the trial ask and the founding-year reservation, set off by the accent. */
+.pro-offer { display: grid; gap: 10px; margin-top: 12px; padding: 14px 16px; border: 1px solid color-mix(in oklab, var(--accent) 35%, var(--line));
+  border-radius: var(--radius-card); background: color-mix(in oklab, var(--accent-soft) 45%, var(--panel)); font-size: var(--text-xs); line-height: 1.7; color: var(--secondary); }
+.pro-offer-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.pro-offer-head strong { display: inline-flex; align-items: center; gap: 6px; font: 600 var(--text-md) / 1.3 var(--font-title); color: var(--ink); }
+.pro-offer-head strong > svg { color: var(--accent); }
+.pro-offer-head span { font-weight: 600; color: var(--ink); }
+.pro-offer p strong { color: var(--ink); }
+.pro-offer .settings-actions { flex-wrap: wrap; align-items: center; }
+.pro-offer-done { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--accent-ink); }
 .delete-confirm { display: grid; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px dashed color-mix(in oklab, var(--error) 35%, var(--line)); font-size: var(--text-xs); color: var(--secondary); }
 .delete-confirm p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; line-height: 1.7; }
 .delete-confirm label strong { color: var(--ink); overflow-wrap: anywhere; }

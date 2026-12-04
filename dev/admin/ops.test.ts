@@ -1,7 +1,8 @@
-// The admin page's one production write (ops.ts, `invite`): it emails only addresses on the waitlist without an account.
+// The admin page's production writes (ops.ts): `invite` emails only addresses on the waitlist without an account, and
+// `startTrial` starts the trial of an existing account by its id, never of an address without one.
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { invite } from "./ops.ts";
+import { invite, startTrial } from "./ops.ts";
 
 const real = globalThis.fetch;
 afterEach(() => { globalThis.fetch = real; });
@@ -30,4 +31,12 @@ test("addresses off the waitlist, or with an account, are refused before anythin
   await assert.rejects(invite("https://p.test", "key", "ana@example.test"), /already has an account/);
   await assert.rejects(invite("https://p.test", undefined, "ana@example.test"), /no service-role key/);
   assert.ok(!calls.some((call) => call.method === "POST"), "no invite was sent");
+});
+
+test("Start trial names the account by its id, and an address without one sends nothing", async () => {
+  const calls = project([], ["ana@example.test", "Sam@example.test"]);
+  assert.deepEqual(await startTrial("https://p.test", "key", "sam@example.test"), { started: "sam@example.test" });
+  assert.deepEqual(calls.at(-1), { method: "POST", path: "/rest/v1/rpc/start_requested_trial", body: JSON.stringify({ account: "1" }) });
+  await assert.rejects(startTrial("https://p.test", "key", "eve@example.test"), /has no account/);
+  assert.equal(calls.filter((call) => call.method === "POST").length, 1, "only the first started one");
 });

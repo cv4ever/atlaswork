@@ -42,7 +42,7 @@
       "operatingSystem": "Any modern browser; installs as an app",
       "browserRequirements": "Requires JavaScript",
       "publisher": { "@id": "https://atlaswork.app/#org" },
-      "description": "A personal workspace for notes, tasks and projects across the areas of your life, with an AI agent for each area. Agents read only what you allow and every change they suggest can be applied, rejected or undone. In closed beta.",
+      "description": "A personal workspace for notes, tasks and projects across the areas of your life, with an AI agent for each area. Agents read only what you allow and every change they suggest can be applied, rejected or undone. Free with your own AI model; Pro answers on Atlaswork's own model.",
       "featureList": [
         "An AI agent for each area of life: home, health, family, money, career and your own",
         "Agents propose changes you apply, reject or undo",
@@ -62,11 +62,12 @@
       "mainEntity": [
         { "@type": "Question", "name": "What is Atlaswork?", "acceptedAnswer": { "@type": "Answer", "text": "Atlaswork is a personal workspace for notes, tasks and projects across the areas of your life, with an AI agent looking after each area. It runs in the browser on computers and phones and installs like an app. It is made in Portugal by Carlos Oliveira, and its source is open on GitHub under the AGPL-3.0 license." } },
         { "@type": "Question", "name": "Can the agents change my notes without asking?", "acceptedAnswer": { "@type": "Answer", "text": "Only if you let them. You set each agent to ask first, so every change arrives as a proposal you apply or reject, or to act straight away with Undo. You also choose what each agent may read and which tools it may use." } },
-        { "@type": "Question", "name": "Which AI answers, and is my data used for training?", "acceptedAnswer": { "@type": "Answer", "text": "The AI model you connect: OpenRouter in one click, or an API key from OpenAI, Anthropic or any OpenAI-compatible provider, billed by that provider. A reply sends only your message, the recent conversation and the notes and tasks that agent may read. Whether your provider keeps or trains on them is set by its terms." } },
+        { "@type": "Question", "name": "Which AI answers, and is my data used for training?", "acceptedAnswer": { "@type": "Answer", "text": "On Free, the AI model you connect: OpenRouter in one click, or an API key from OpenAI, Anthropic or any OpenAI-compatible provider, billed by that provider. On Pro and its 14-day trial, Atlaswork's own model on Cloudflare Workers AI, with Groq standing in when it's busy; neither keeps or trains on what it reads. A reply sends only your message, the recent conversation and the notes and tasks that agent may read." } },
         { "@type": "Question", "name": "Is Atlaswork open source?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The app, the backend and the Windows app are on GitHub at github.com/cv4ever/atlaswork under the AGPL-3.0 license. You can read the code, run your own copy and contribute." } },
         { "@type": "Question", "name": "Does it work on my phone?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Install Atlaswork from your phone's browser. Phones get their own layout with Today, Projects, Capture and Chat one tap away, and on Android Atlaswork appears in the Share sheet." } },
         { "@type": "Question", "name": "Do my notes sync between devices?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Signed in, your notes and tasks live in your account and open on every device. Files you attach stay on the device that added them. You can export a full backup at any time and delete your account from Settings." } },
-        { "@type": "Question", "name": "When can I use Atlaswork?", "acceptedAnswer": { "@type": "Answer", "text": "Now. Open app.atlaswork.app and sign in with Google or your email. It's free with an AI model of your own." } }
+        { "@type": "Question", "name": "When can I use Atlaswork?", "acceptedAnswer": { "@type": "Answer", "text": "Now. Try the demo without signing up, or open app.atlaswork.app and sign in with Google or your email. It's free with an AI model of your own, or ask for Pro's 14-day trial." } },
+        { "@type": "Question", "name": "What does Pro cost?", "acceptedAnswer": { "@type": "Answer", "text": "€8 a month or €72 a year once it opens. It isn't on sale yet: founding members who reserve now pay €48 for their first year, with no charge until Pro opens." } }
       ]
     }
   ]
@@ -186,6 +187,15 @@
 
   .join-note { margin-top: 1rem; font-size: .92rem; color: var(--secondary); max-width: var(--measure); }
 
+  /* Free and Pro side by side, Pro set off by the accent like the app's Pro card. */
+  .plans { list-style: none; padding: 0; margin: 2.5rem 0 0; display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); max-width: 52rem; }
+  .plans li { display: grid; gap: 12px; align-content: start; padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+  .plans .pro { border-color: color-mix(in oklab, var(--accent) 45%, var(--line)); background: color-mix(in oklab, var(--accent-soft) 55%, var(--panel)); }
+  .plans h3 { font: 600 1.35rem/1.2 Fraunces, Georgia, serif; margin: 0; }
+  .plans .price { font-weight: 600; }
+  .plans p { color: var(--secondary); font-size: .95rem; }
+  .plans .actions { margin-top: .25rem; }
+
   footer { padding: 40px 0 56px; border-top: 1px solid var(--line); color: var(--secondary); font-size: .92rem; }
   footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
   footer nav { display: flex; gap: 20px; }
@@ -206,7 +216,7 @@
       <p class="soon">Free, and now <a href="https://github.com/cv4ever/atlaswork">open source on GitHub</a>.</p>
       <div class="actions">
         <a class="button" href="https://app.atlaswork.app">Open the app</a>
-        <a class="button quiet" href="https://github.com/cv4ever/atlaswork"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>View on GitHub</a>
+        <a class="button quiet" href="https://app.atlaswork.app/?demo">Try the demo</a>
       </div>
     </div>
     <ul class="cast" aria-label="The agents">
@@ -334,7 +344,7 @@
       <div class="facts">
         <p>Signed in, your notes and tasks live in your account and open on your phone and computer. Files you attach stay on the device that added them. Export a full backup any time.</p>
         <p>Live AI replies need an internet connection. Your message and recent conversation, with only the notes and tasks that agent may read, go to the AI model you connected, under that provider's terms.</p>
-        <p>Connect OpenRouter in one click, or an API key from OpenAI, Anthropic or any OpenAI-compatible provider, and pay it directly.</p>
+        <p>Connect OpenRouter in one click, or an API key from OpenAI, Anthropic or any OpenAI-compatible provider, and pay it directly. Or let <a href="#pro">Pro</a> answer on Atlaswork's own model.</p>
       </div>
     </div>
   </section>
@@ -347,6 +357,26 @@
         <p>You choose for each agent whether it sees only when you're busy, reads your events, or may also offer to add dates, and which calendars. Agents read an event's title and times, never its description or guests, and Atlaswork doesn't keep your events.</p>
         <p>An event is added only when you tap <strong>Add to Google Calendar</strong>. Disconnect any time and Atlaswork's access is gone. Read <a href="privacy.html#google-calendar">how we use Google Calendar data</a>.</p>
       </div>
+    </div>
+  </section>
+
+  <section id="pro">
+    <div class="wrap">
+      <h2>Free with your own AI. Pro when you'd rather not.</h2>
+      <ul class="plans">
+        <li>
+          <h3>Free</h3>
+          <p class="price">€0</p>
+          <p>All of Atlaswork, with agents and routines answering through an AI model of your own: OpenRouter in one click, or an API key. Your provider bills you, up to 200 replies a day.</p>
+        </li>
+        <li class="pro">
+          <h3>Pro</h3>
+          <p class="price">€8 a month or €72 a year</p>
+          <p>Agents and routines answer on Atlaswork's own model: no API key, no provider account. 20 live replies a day, routines included.</p>
+          <p><strong>Not on sale yet.</strong> Try it free for 14 days, and reserve the founding year at <strong>€48</strong>. Nothing is charged until Pro opens; we'll email you then and you decide.</p>
+          <div class="actions"><a class="button" href="https://app.atlaswork.app/?do=pro">Try Pro free for 14 days</a></div>
+        </li>
+      </ul>
     </div>
   </section>
 
@@ -364,7 +394,7 @@
         </details>
         <details>
           <summary>Which AI answers, and is my data used for training?</summary>
-          <p>The AI model you connect: OpenRouter in one click, or an API key from OpenAI, Anthropic or any OpenAI-compatible provider, billed by that provider. A reply sends only your message, the recent conversation and the notes and tasks that agent may read. Whether your provider keeps or trains on them is set by its terms.</p>
+          <p>On Free, the AI model you connect: OpenRouter in one click, or an API key from OpenAI, Anthropic or any OpenAI-compatible provider, billed by that provider. On Pro and its 14-day trial, Atlaswork's own model on Cloudflare Workers AI, with Groq standing in when it's busy; neither keeps or trains on what it reads. A reply sends only your message, the recent conversation and the notes and tasks that agent may read. Whether your own provider keeps or trains on them is set by its terms.</p>
         </details>
         <details>
           <summary>Is Atlaswork open source?</summary>
@@ -380,7 +410,11 @@
         </details>
         <details>
           <summary>When can I use Atlaswork?</summary>
-          <p>Now. Open the app and sign in with Google or your email. It's free with an AI model of your own.</p>
+          <p>Now. <a href="https://app.atlaswork.app/?demo">Try the demo</a> without signing up, or open the app and sign in with Google or your email. It's free with an AI model of your own, or ask for Pro's 14-day trial.</p>
+        </details>
+        <details>
+          <summary>What does Pro cost?</summary>
+          <p>€8 a month or €72 a year once it opens. It isn't on sale yet: founding members who reserve now pay €48 for their first year, with no charge until Pro opens. You can take a reservation back in Settings → Account.</p>
         </details>
       </div>
     </div>
@@ -389,10 +423,10 @@
   <section id="join">
     <div class="wrap">
       <h2>Start now</h2>
-      <p class="lede">Sign in with Google or your email, connect an AI model of your own, and meet your crew.</p>
+      <p class="lede">Look around the demo without signing up, or sign in with Google or your email and meet your crew. Agents answer through an AI model of your own, or ask for Pro's 14-day trial.</p>
       <div class="actions">
         <a class="button" href="https://app.atlaswork.app">Open the app</a>
-        <a class="button quiet" href="https://github.com/cv4ever/atlaswork">View on GitHub</a>
+        <a class="button quiet" href="https://app.atlaswork.app/?demo">Try the demo</a>
       </div>
       <p class="join-note">Atlaswork is open source under the AGPL-3.0 license. Read the <a href="privacy.html">privacy notice</a> and the <a href="terms.html">terms</a>.</p>
     </div>
@@ -406,5 +440,6 @@
   </div>
 </footer>
 
+<script src="source.js" defer></script>
 </body>
 </html>

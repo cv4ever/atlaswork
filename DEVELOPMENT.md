@@ -95,7 +95,7 @@ Settings saves the account's own provider through the engine (`engine.own`, `acc
   Older pending proposals without this provenance require a fresh proposal; history and Undo remain available.
   `src/agentWorkspace.test.ts` and `src/workbench.test.ts` cover attachments, revocation, archived Homes, replacement records and the reply-to-Apply path.
 - **New agent abilities:** add a `CommandDef` in the matching file of `src/commands/` and list it in `commands` in `src/commands.ts`: the permissions it needs, its spec and how a checked draft becomes a Proposal or links. The function needs no change.
-- **Caps:** 20 replies per user per UTC day (200 with the customer's own model), 2,000 Neurons per user a day (their share of the budget; own models skip it) and 8,000 Neurons a day across everyone, counted in `public.agent_usage` (migrations `20261105091313_agent_usage.sql`, `20261113180000_signup_hardening.sql`).
+- **Caps:** 20 replies per user per UTC day (200 with the customer's own model), 2,000 Neurons per user a day (their share of the budget; own models skip it) and 50,000 Neurons a day across everyone (8,000 until 2026-12-04, when the trial weeks moved to Workers Paid, launch plan D6), counted in `public.agent_usage` (migrations `20261105091313_agent_usage.sql`, `20261113180000_signup_hardening.sql`).
   Change them in `caps` in `caps.ts`; work handed off (agents-design D73) counts as `background.replies` of them at once (`p_count`, migration `20261122120000_background_work.sql`), for the whole job however many runs it takes (D76).
   `admission.ts` is the one place that asks the usage database whether a reply may start, on which providers and under which cap, and records what it spent; a failing database refuses with 503 rather than an uncaught error.
 - **Secrets:** the function reads `WORKERS_AI_TOKEN`.
@@ -115,7 +115,7 @@ Settings saves the account's own provider through the engine (`engine.own`, `acc
   It prints a table of right answers, replies that keep the chat's format (no headings or raw HTML), latency, model calls and the tokens a reply read (with the share its provider served from cache: Workers AI gets the function's `x-session-affinity` key, one per agent), writes every reply to a temp file, and names the cases that started or stopped passing against that model's baseline in `dev/compare/baseline/`; `--save` makes the run the new baseline for the cases it ran, so commit it with the change it measured.
   Run it after changing an agent's instructions, the system prompt or the agent loop: day to day on Carlos's ChatGPT plan (`chatgpt`, free and outside the shared allocation), then once on `workers-ai`, the model Atlaswork's own plan answers on, before a release.
   A pass on the plan's much stronger model doesn't promise one on gpt-oss-120b, so only the Workers AI baseline counts for release.
-  A release doesn't wait for the Workers AI run (Carlos, 2026-11-20): the run is a measurement of what to fix. Since 2026-11-27 the hosted model is invite-only, so it reaches only invited accounts.
+  A release doesn't wait for the Workers AI run (Carlos, 2026-11-20): the run is a measurement of what to fix. The hosted model reaches only Pro and trial accounts: invited ones and, since 2026-12-04, Free accounts whose trial request the admin page started.
   The `claude` and `codex` rows call tools through a JSON schema in their CLIs, not through `provider.ts`, so they measure the model, not the adapter an own key uses.
   Run it from this folder with `WORKERS_AI_TOKEN=… node --experimental-strip-types dev/compare/compare.ts [workers-ai] [groq] [chatgpt] [claude] [codex] [--cases=…] [--runs=…] [--save]`.
   The cases live in `dev/compare/cases.ts`; `--draft=<file>` runs one agent's unsaved defaults instead of the saved ones and `--json=<file>` writes each case's result, which is how the admin page's Cases view runs them ("Admin page").
@@ -158,10 +158,10 @@ The backup scripts live outside this repo, and the operational runbook is privat
 
 ### Landing page
 
-`landing/` is Atlaswork's home page (launch plan step 2 and D13): what it does, real screenshots, and links to the app and the GitHub repo; no pricing or payments yet.
+`landing/` is Atlaswork's home page (launch plan step 2 and D13): what it does, real screenshots, links to the app, the demo and the GitHub repo, and Pro's price with its trial and founding-year reservation (launch plan D12); no payments yet.
 It's one `index.html` with no build step, and it reuses the app's fonts and colours.
 Preview it with `python -m http.server 5197 -d landing`.
-The page runs no script of its own.
+Its one script, `source.js`, hands a visit's `utm_source` and `utm_content` on to the app's links, so the app counts sign-ups per link (launch plan D8, `src/source.ts`).
 `landing/_headers` and `public/_headers` set each site's Content-Security-Policy; a new script, frame or API host must be added there or the browser blocks it.
 Retake the screenshots when the app changes: `pnpm run landing:shots` (`scripts/landing-shots.mjs`) builds this checkout, serves a production preview and writes `today.webp`, `project.webp` and the two phone shots from the demo seed in light theme with the status bar hidden, at the sizes the page serves (1920×1200, 780×1688); update their alt texts with what they now show.
 Chat and dialog close-ups are element crops taken by hand the same way, at device scale 2.
@@ -181,6 +181,8 @@ Run Wrangler only through the script: inside this repo, wrangler 4 detects the V
 The app itself is the Pages project `atlaswork-app` at <https://app.atlaswork.app> (launch plan D2), built with `.env.production` (committed: every value in it is public).
 Since 2026-11-27 the app is open to everyone (launch plan step 5): signed out, every host opens the local workspace, and Settings → Account signs in or creates an account.
 A self-signup starts on Free and answers through a model of its own; an account invited from the admin page's waitlist, or from the Supabase dashboard (Authentication → Users → Invite), starts the hosted model's 14-day trial (launch plan D12).
+Since 2026-12-04 a Free account that never had a trial may ask for one, and reserve Pro's founding year, from Pro's card (`src/ProOffer.tsx`: Settings → Account, Settings → AI model and Ready); the admin page starts the trial (Admin page, "Operations").
+`?demo` opens the demo workspace in the tab's memory, signed out even with an account, with agents offline and a corner note saying so (`src/demoTour.ts`, `src/DemoBar.tsx`); `?do=pro` opens Settings → Account (`src/launch.ts`).
 The app is a chunk of its own (`React.lazy` in `src/main.tsx`), loading beside the session check.
 
 ### Desktop app
@@ -592,13 +594,15 @@ With the dev server running, `/dev/admin/` (for example `http://127.0.0.1:5191/d
 - **Changes:** what the next release ships: each agent's changed defaults, ground rules and command prompt lines, with what the newest `release-*` tag held beside what this checkout holds now (saved, committed or not); a ground rule from before `groundRules` existed counts as released when the release held the same wording.
 - **Limits:** how much of a workspace a prompt lists (note titles, other agents, page lines and their length, session history, memories, the longest list of choices a tool's schema spells out, how much page text stays inline before `read_pages`, how much of each note a search returns, and how many recent messages go whole and how much of earlier ones), each editable within its range and saved to `limits` in `logic.ts` with Atlas's tokens per call before and after; then the reply caps (`caps.ts`) with the refusals people see, and the other request `limits` with what each bounds; a key without words shows marked, so a new limit can't hide.
   Changes lists templates, tool descriptions and listing limits beside the rules and prompt lines.
-- **Operations:** warnings first (today's shared Neurons past 75%, replies Groq answered because Workers AI refused, an account past 80% of its replies or share, trials ending within 7 days), then the hosted project's waitlist (by source), accounts by plan (test accounts left out), replies, Neurons and replies by Groq per UTC day against the caps, getting started as a step-by-step funnel, the anonymous counts (`src/usage.ts`) and shared agents.
+- **Operations:** warnings first (today's shared Neurons past 75%, replies Groq answered because Workers AI refused, an account past 80% of its replies or share, trials ending within 7 days, trials asked for and not started), then the hosted project's waitlist (by source), accounts by plan (test accounts left out), interest in Pro (trial requests, reservations, and per link the accounts it brought, their own models, trials and reservations beside the anonymous counts under its tag, launch plan D8), replies, Neurons and replies by Groq per UTC day against the caps, getting started as a step-by-step funnel, the anonymous counts (`src/usage.ts`) and shared agents.
   The dev server reads them with the service-role key in its environment and hands the page only the figures, so start it with `WORKBENCH_SUPABASE_SECRET_KEY` set from the Bitwarden key of that name; without it the section says so.
   Each waitlist address without an account has Invite: after a confirmation, the server sends Supabase's invite email, and only to an address that is on the waitlist and has no account.
+  Each trial request not started has Start trial: after a confirmation, the server starts that account's 14 days (`start_requested_trial`), which the database allows only for a Free account that asked and never had a trial.
+  `dev/admin/report.ts` prints the interest part per link, without addresses, for the weekly mail to marketing.
 - **Design system:** the showcase above, in a frame.
 
-Its routes (`/api/admin/status`, `ops`, `invite`, `agent`, `line`, `changes`, `cases`) take the same trust boundary as the ChatGPT bridge (`dev/trust.ts`: the page's own origin and per-start token, and through `tailscale serve` only `TAILNET_LOGINS`), with a token only the admin page is given.
-Code: `dev/admin/` (`Admin.tsx` the frame, `AgentsAdmin.tsx` the catalogue and defaults, `PromptView.tsx` the prompt and its line edits, `AgentTrials.tsx` Try it and Cases, `ChangesAdmin.tsx`, `ToolsAdmin.tsx`, `LimitsAdmin.tsx`, `OpsAdmin.tsx`, `catalogue.ts` the agents and prompts, `ops.ts` the figures and invites, `source.ts` the source edits with `source.test.ts`, `limits.ts` what an edit may hold, `compare.ts` the case runs, `server.ts` the routes, `admin.css`).
+Its routes (`/api/admin/status`, `ops`, `invite`, `trial`, `agent`, `line`, `changes`, `cases`) take the same trust boundary as the ChatGPT bridge (`dev/trust.ts`: the page's own origin and per-start token, and through `tailscale serve` only `TAILNET_LOGINS`), with a token only the admin page is given.
+Code: `dev/admin/` (`Admin.tsx` the frame, `AgentsAdmin.tsx` the catalogue and defaults, `PromptView.tsx` the prompt and its line edits, `AgentTrials.tsx` Try it and Cases, `ChangesAdmin.tsx`, `ToolsAdmin.tsx`, `LimitsAdmin.tsx`, `OpsAdmin.tsx`, `catalogue.ts` the agents and prompts, `ops.ts` the figures, invites and trial starts, `report.ts` the weekly interest report, `source.ts` the source edits with `source.test.ts`, `limits.ts` what an edit may hold, `compare.ts` the case runs, `server.ts` the routes, `admin.css`).
 `vite build` bundles only `index.html`, and `check:bundle` fails a build that carries the admin routes or token.
 Browser regression: `checkAdmin` in `scripts/check-admin.mjs`, run like the checks below and by `checkBrowser`; it never presses Save, Send, Run or Invite.
 

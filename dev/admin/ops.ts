@@ -1,7 +1,8 @@
-// What the admin page's Operations section shows (/dev/admin/): the waitlist, accounts and plans, replies against the
-// caps, the anonymous counts (src/usage.ts) and shared agents, read from the hosted project with the service-role key
-// in this dev server's environment. The key never leaves this process; the browser gets the figures. The one write is
-// `invite`, which Carlos confirms per address on the page.
+// What the admin page's Operations section shows (/dev/admin/): the waitlist, accounts and plans, interest in Pro and
+// where accounts came from (launch plan step 2), replies against the caps, the anonymous counts (src/usage.ts) and
+// shared agents, read from the hosted project with the service-role key in this dev server's environment. The key never
+// leaves this process; the browser gets the figures. The writes are `invite` and `startTrial`, which Carlos confirms per
+// address on the page. `dev/admin/report.ts` prints the interest part for the weekly mail to marketing.
 import { caps } from "../../supabase/functions/agent/caps.ts";
 
 /** One section's figures, or why they couldn't be read; each is read on its own, so one failure leaves the rest. */
@@ -17,12 +18,22 @@ export type Accounts = {
  * the replies Groq answered because Workers AI refused (`standIns`, D67); 0 before their migrations.
  */
 export type Replies = { days: { day: string; replies: number; neurons: number; accounts: number; input: number; cached: number; output: number; standIns: number }[]; caps: typeof caps; heaviest: { replies: number; neurons: number } };
-/** `days` oldest first; each event's counts line up with them. */
+/** `days` oldest first; each event's counts line up with them, summed over every link tag. */
 export type Counts = { days: string[]; events: Record<string, number[]> };
 export type Shared = { total: number; recent: { name: string; role: string; at: string }[] };
+/**
+ * Interest in Pro: trial requests (newest first, `started` once the trial runs), reservations, and per link tag
+ * (`direct` without one) the accounts it brought, their trial requests, trials, reservations and own models since
+ * the start, beside the period's anonymous counts under that tag.
+ */
+export type Interest = {
+  requests: { email: string; at: string; started: string | null; source: string }[]; reserved: number; reservedWeek: number;
+  bySource: { source: string; signups: number; requested: number; started: number; reserved: number; ownModel: number; counts: Record<string, number> }[];
+};
 export type OpsReport =
   | { configured: false; base: string }
-  | { configured: true; base: string; read: string; waitlist: Panel<Waitlist>; accounts: Panel<Accounts>; replies: Panel<Replies>; counts: Panel<Counts>; shared: Panel<Shared> };
+  | { configured: true; base: string; read: string; waitlist: Panel<Waitlist>; accounts: Panel<Accounts>; interest: Panel<Interest>; replies: Panel<Replies>;
+    counts: Panel<Counts>; shared: Panel<Shared> };
 
 const testEmail = /^ui-test-\d+@example\.test$/;
 const dayMs = 864e5;
@@ -37,8 +48,8 @@ async function settle<T>(read: () => Promise<T>): Promise<Panel<T>> {
 function project(base: string, key: string) {
   const call = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
     const response = await fetch(`${base}${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" } });
-    if (!response.ok) throw new Error(`${path.split("?")[0]}: HTTP ${response.status}`);
-    return response.json() as Promise<T>;
+    if (!response.ok) throw new Error(`${path.split("?")[0]}: ${(await response.json().catch(() => null) as { message?: string } | null)?.message ?? `HTTP ${response.status}`}`);
+    return (response.status === 204 ? null : response.json()) as Promise<T>;
   };
   return { get: call, users: async () => (await call<{ users: User[] }>("/auth/v1/admin/users?per_page=1000")).users };
 }
@@ -57,6 +68,16 @@ export async function invite(base: string, key: string | undefined, email: strin
   return { invited: email };
 }
 
+/** Starts the hosted model's 14-day trial for `email`, an account that asked for it (`start_requested_trial`). */
+export async function startTrial(base: string, key: string | undefined, email: string) {
+  if (!base || !key) throw new Error("This dev server has no service-role key.");
+  const { get, users } = project(base, key);
+  const user = (await users()).find((item) => item.email?.toLowerCase() === email.toLowerCase());
+  if (!user) throw new Error(`${email} has no account.`);
+  await get("/rest/v1/rpc/start_requested_trial", { method: "POST", body: JSON.stringify({ account: user.id }) });
+  return { started: email };
+}
+
 /** Reads every section from the project at `base`, with `key` its secret (service-role) key. `days` of history. */
 export async function readOps(base: string, key: string | undefined, days = 14, now = Date.now()): Promise<OpsReport> {
   if (!base || !key) return { configured: false, base };
@@ -68,7 +89,7 @@ export async function readOps(base: string, key: string | undefined, days = 14, 
   const week = now - 7 * dayMs;
   const dayList = Array.from({ length: days }, (_, index) => dayOf(now - (days - 1 - index) * dayMs));
 
-  const [waitlist, accounts, replies, counts, shared] = await Promise.all([
+  const [waitlist, accounts, interest, replies, counts, shared] = await Promise.all([
     settle(async (): Promise<Waitlist> => {
       const [rows, holders] = await Promise.all([get<{ email: string; source: string; created_at: string }[]>("/rest/v1/waitlist?select=email,source,created_at&order=created_at.desc"),
         users.then((list) => new Set(list.map((user) => user.email?.toLowerCase())), () => new Set<string | undefined>())]);
@@ -101,6 +122,39 @@ export async function readOps(base: string, key: string | undefined, days = 14, 
         recent: [...real].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 8)
           .map((user) => ({ email: user.email ?? "", plan: planOf.get(user.id)?.plan ?? "none", created: user.created_at, lastSignIn: user.last_sign_in_at ?? null })) };
     }),
+    settle(async (): Promise<Interest> => {
+      type Row = { user_id: string };
+      const [list, sources, requests, reservations, keys, tagged] = await Promise.all([users,
+        get<(Row & { source: string })[]>("/rest/v1/account_sources?select=user_id,source"),
+        get<(Row & { requested_at: string; started_at: string | null })[]>("/rest/v1/trial_requests?select=user_id,requested_at,started_at&order=requested_at.desc"),
+        get<(Row & { reserved_at: string })[]>("/rest/v1/pro_reservations?select=user_id,reserved_at"),
+        get<Row[]>("/rest/v1/model_keys?select=user_id"),
+        get<{ event: string; source: string; count: number }[]>(`/rest/v1/usage_counts?select=event,source,count&day=gte.${since}`)]);
+      const emailOf = new Map(list.map((user) => [user.id, user.email ?? ""]));
+      const testIds = new Set(list.filter((user) => testEmail.test(user.email ?? "")).map((user) => user.id));
+      const real = <T extends Row>(items: T[]) => items.filter((item) => !testIds.has(item.user_id));
+      const sourceOf = new Map(sources.map((item) => [item.user_id, item.source]));
+      const tagOf = (id: string) => sourceOf.get(id) ?? "direct";
+      const rows = new Map<string, Interest["bySource"][number]>();
+      const row = (source: string) => rows.get(source) ?? rows.set(source, { source, signups: 0, requested: 0, started: 0, reserved: 0, ownModel: 0, counts: {} }).get(source)!;
+      for (const user of list) if (!testIds.has(user.id)) row(tagOf(user.id)).signups++;
+      for (const request of real(requests)) {
+        row(tagOf(request.user_id)).requested++;
+        if (request.started_at) row(tagOf(request.user_id)).started++;
+      }
+      for (const reservation of real(reservations)) row(tagOf(reservation.user_id)).reserved++;
+      for (const key of real(keys)) row(tagOf(key.user_id)).ownModel++;
+      for (const count of tagged) {
+        const at = row(count.source || "direct").counts;
+        at[count.event] = (at[count.event] ?? 0) + count.count;
+      }
+      return {
+        requests: real(requests).map((item) => ({ email: emailOf.get(item.user_id) ?? "", at: item.requested_at, started: item.started_at, source: sourceOf.get(item.user_id) ?? "" })),
+        reserved: real(reservations).length,
+        reservedWeek: real(reservations).filter((item) => Date.parse(item.reserved_at) >= week).length,
+        bySource: [...rows.values()].sort((a, b) => b.signups - a.signups || a.source.localeCompare(b.source)),
+      };
+    }),
     settle(async (): Promise<Replies> => {
       // Tokens arrive with migration 20261118120000 (D66, D67) and stand-ins with 20261120130000 (D67); before them the
       // columns are missing, so ask for them only then.
@@ -123,7 +177,7 @@ export async function readOps(base: string, key: string | undefined, days = 14, 
       const events: Record<string, number[]> = {};
       for (const row of rows) {
         const at = dayList.indexOf(row.day);
-        if (at >= 0) (events[row.event] ??= dayList.map(() => 0))[at] = row.count;
+        if (at >= 0) (events[row.event] ??= dayList.map(() => 0))[at] += row.count;
       }
       return { days: dayList, events };
     }),
@@ -132,5 +186,5 @@ export async function readOps(base: string, key: string | undefined, days = 14, 
       return { total: rows.length, recent: rows.slice(0, 6).map((row) => ({ name: row.name, role: row.role, at: row.created_at })) };
     }),
   ]);
-  return { configured: true, base, read: new Date(now).toISOString(), waitlist, accounts, replies, counts, shared };
+  return { configured: true, base, read: new Date(now).toISOString(), waitlist, accounts, interest, replies, counts, shared };
 }

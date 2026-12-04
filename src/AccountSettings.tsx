@@ -10,6 +10,7 @@ import { useTurnstile } from "./turnstile.ts";
 import { caps } from "../supabase/functions/agent/caps.ts";
 import { refreshStanding, untilReset, useStanding } from "./allowance.ts";
 import { ComputersSection } from "./settings/ComputersSection.tsx";
+import { ProOffer } from "./ProOffer.tsx";
 
 const { VITE_AUTH_GOOGLE: google } = import.meta.env;
 /** The address a sign-in link last went to, so signing in again starts filled in. */
@@ -150,6 +151,7 @@ export function AccountSection({ user, onExport }: { user: string | null; onExpo
             the <a href="https://atlaswork.app/terms" target="_blank" rel="noreferrer">terms</a>. <a href="https://atlaswork.app/privacy" target="_blank" rel="noreferrer">How we handle your data</a></p>
           {error && <p className="field-error" role="alert">{error}</p>}
         </section>
+        <section className="settings-group" aria-label="Pro"><ProOffer /></section>
       </>}
     </div>
   );
@@ -190,6 +192,7 @@ function PlanAndUsage() {
               </div>
             </>;
           })()}
+        {standing && <ProOffer standing={standing} />}
       </div>
     </section>
   );

@@ -12,9 +12,11 @@ import { createLiveEngine } from "./live.ts";
 import { previewStanding } from "./allowance.ts";
 import { accountModel, finishOpenRouter } from "./ownModel.ts";
 import { clearWorkspace, indexedDbStore } from "./storage.ts";
+import { memoryStore } from "./demoTour.ts";
 import { withStarter } from "./starter.ts";
 import { skin } from "./skin.ts";
 import { countUsage } from "./usage.ts";
+import { recordAccountSource, takeSource } from "./source.ts";
 import "./styles.css";
 import "./WorkbenchShell.css";
 
@@ -37,13 +39,19 @@ if (import.meta.env.DEV) document.title = "Atlaswork dev";
 // On the dev server `?fresh=new` also forgets this device's dev model choices (echo, the ChatGPT plan), so the first run
 // shows what a new person sees, and `?as=trial` shows it as a new account on the trial, signed out (agents-design D48).
 // Signed in (launch plan D15), the workspace lives in the account and agents answer live; signed out, both stay here.
+// The link that brought this visit (source.ts): kept before anything counts, and taken off the address first, so the
+// address `?fresh` writes back doesn't bring it again.
+takeSource(location, history);
 const params = new URLSearchParams(location.search);
+// `?demo` is the demo anyone can try without signing up (demoTour.ts): the demo seed in this tab's memory, signed out
+// even with an account, leaving this browser's own workspace and look alone.
+const tour = params.has("demo");
 // Signed in, `fresh` is dropped: wiping the device copy under an account only makes the next load conflict (HTTP 409).
-const fresh = params.has("fresh") && !localStorage.getItem("atlaswork.auth");
+const fresh = !tour && params.has("fresh") && !localStorage.getItem("atlaswork.auth");
 // Dev and speed builds only, so production bundles drop dev/large; elsewhere `?fresh=large` is the demo seed.
 const large = (import.meta.env.DEV || import.meta.env.MODE === "speed") && fresh && params.get("fresh") === "large";
 const freshNew = fresh && params.get("fresh") === "new";
-const demo = fresh && !freshNew && !large;
+const demo = tour || fresh && !freshNew && !large;
 // The app is a chunk of its own that starts loading now, beside the session check, so the first paint doesn't wait on
 // a second round trip. Since 2026-11-27 the app is open to everyone (launch plan step 5): signed out, it opens the
 // local workspace, and Settings → Account signs in or creates an account.
@@ -57,18 +65,21 @@ const ready = fresh ? clearWorkspace().then(() => {
 localStorage.removeItem("workbench.auth");
 ready
   .then(async () => {
-    const signedIn = !!auth && !!backend && !!(await auth.getSession()).data.session;
-    // Signing in or out in another tab switches stores, so this tab reloads into the same state.
-    auth?.onAuthStateChange((event, session) => {
-      if ((event === "SIGNED_IN" || event === "SIGNED_OUT") && !!session !== signedIn) location.reload();
+    const session = auth && backend && !tour ? (await auth.getSession()).data.session : null;
+    const signedIn = !!session;
+    if (session) recordAccountSource(account!.rpc, session.user.created_at);
+    if (tour) countUsage("demo_opened");
+    // Signing in or out in another tab switches stores, so this tab reloads into the same state; the demo stays put.
+    if (!tour) auth?.onAuthStateChange((event, next) => {
+      if ((event === "SIGNED_IN" || event === "SIGNED_OUT") && !!next !== signedIn) location.reload();
     });
     // Back from OpenRouter's sign-in (Settings → AI model → Connect OpenRouter): trade the code for the key first.
     const openRouterProblem = signedIn ? await finishOpenRouter() : undefined;
     if (openRouterProblem) setTimeout(() => alert(openRouterProblem));
     // Signed in, notes written without a connection wait on this device and save once it's back (outbox.ts, D56).
     const outbox = signedIn ? withOutbox(createServerStore(account!.rpc), deviceOutbox) : null;
-    const records = outbox ? withLocalUpload(outbox, indexedDbStore) : indexedDbStore;
-    // Dynamic so the demo seed is its own chunk, loaded only under ?fresh: a normal start doesn't download it.
+    const records = tour ? memoryStore() : outbox ? withLocalUpload(outbox, indexedDbStore) : indexedDbStore;
+    // Dynamic so the demo seed is its own chunk, loaded only under ?fresh and ?demo: a normal start doesn't download it.
     const store = large ? (await import("../dev/large/index.ts")).withLargeSeed(records) : demo ? (await import("./demo.ts")).withDemoSeed(records) : withStarter(records);
     // Signed in, the account says who answers and saves its own provider through the engine (D44, D16).
     const base = signedIn ? { ...createLiveEngine(account!), ...accountModel } : offlineEngine;
@@ -82,7 +93,7 @@ ready
     const dev = import.meta.env.DEV ? (await import("../dev/chatgpt/index.tsx")).withChatGpt(echo) : base;
     // Atlaswork's model on a 14-day trial, with nothing read or answered: Ready's model part as a new account sees it.
     const preview = import.meta.env.DEV && !signedIn && params.get("as") === "trial";
-    if (preview) previewStanding({ plan: "trial", trialEndsAt: new Date(Date.now() + 14 * 864e5).toISOString(), replies: 0 });
+    if (preview) previewStanding({ plan: "trial", trialEndsAt: new Date(Date.now() + 14 * 864e5).toISOString(), replies: 0, trialRequested: false, reserved: false });
     const adapter = preview ? { ...dev, load: async () => ({ provider: { using: "hosted" as const, own: null }, menu: null }) } : dev;
     // Folders linked to projects on this device (agents-design D47) answer agents' file tools; each tool run and each
     // reply that used files adds one to today's anonymous count (usage.ts).
@@ -124,7 +135,7 @@ ready
       <StrictMode>
         <Tips><Suspense fallback={null}>
           <App store={store} engine={engine} signedIn={signedIn} portrait={portrait} away={signedIn ? createAway(account!) : null}
-            outbox={outbox} readJobs={signedIn ? account!.read : undefined} />
+            outbox={outbox} readJobs={signedIn ? account!.read : undefined} demo={tour} />
         </Suspense></Tips>
       </StrictMode>,
     );

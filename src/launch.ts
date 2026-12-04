@@ -1,11 +1,11 @@
 // What the app was opened to do from outside it (agents-design D52): a home-screen shortcut (`?do=note`, `voice`,
 // `atlas`, `today` or `needs`), Android's Share sheet (the manifest's share_target sends `share_title`, `share_text`
 // and `share_url`), or a routine's notification (`?do=open&thread=…`, D55). Each one opened adds one to today's
-// anonymous count (usage.ts).
+// anonymous count (usage.ts). The landing page's Pro section opens Settings → Account with `?do=pro` (launch plan step 2).
 
 export const shortcuts = ["note", "voice", "atlas", "today", "needs"] as const;
 type Shortcut = (typeof shortcuts)[number];
-export type LaunchIntent = { [K in Shortcut]: { kind: K } }[Shortcut] | { kind: "share"; text: string } | { kind: "open"; thread: string };
+export type LaunchIntent = { [K in Shortcut]: { kind: K } }[Shortcut] | { kind: "share"; text: string } | { kind: "open"; thread: string } | { kind: "pro" };
 /** A chat a notification may open: an agent's, a project room, a team or a started room. */
 const threadId = /^(agent|room|team|chat):[^\s]{1,200}$/;
 
@@ -34,6 +34,7 @@ export function launchIntentOf(url: URL): LaunchIntent | null {
     const thread = params.get("thread") ?? "";
     return threadId.test(thread) ? { kind: "open", thread } : null;
   }
+  if (params.get("do") === "pro") return { kind: "pro" };
   const action = shortcuts.find((shortcut) => shortcut === params.get("do"));
   return action ? { kind: action } : null;
 }

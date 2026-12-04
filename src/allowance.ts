@@ -1,12 +1,13 @@
 // The signed-in account's plan and today's live replies (launch plan D12, D15), read under row-level security as the
 // user, kept once per page load for every reader: Settings → Account, the first run's Ready step, Today's plan notice
 // and the chat's allowance chip (agents-design D48). The chat re-reads it after each reply. `planNotice` says when
-// Today should speak about it.
+// Today should speak about it. With it come the account's interest in Pro (launch plan step 2): whether it asked for the
+// hosted model's trial and whether it reserved the founding year, which `requestTrial` and `reservePro` change.
 import { useEffect, useSyncExternalStore } from "react";
 import { account } from "./account.ts";
 import { caps } from "../supabase/functions/agent/caps.ts";
 
-export type Standing = { plan: "trial" | "pro" | "free"; trialEndsAt: string | null; replies: number };
+export type Standing = { plan: "trial" | "pro" | "free"; trialEndsAt: string | null; replies: number; trialRequested: boolean; reserved: boolean };
 
 /** undefined until read, null when it couldn't be. */
 let current: Standing | null | undefined;
@@ -21,9 +22,10 @@ export function refreshStanding() {
   return reading ??= (async () => {
     const day = new Date().toISOString().slice(0, 10);
     try {
-      const [[entitlement], [usage]] = await Promise.all([account!.read("entitlements?select=plan,trial_ends_at"), account!.read(`agent_usage?select=replies&day=eq.${day}`)]);
+      const [[entitlement], [usage], requests, reservations] = await Promise.all([account!.read("entitlements?select=plan,trial_ends_at"),
+        account!.read(`agent_usage?select=replies&day=eq.${day}`), account!.read("trial_requests?select=user_id"), account!.read("pro_reservations?select=user_id")]);
       current = { plan: (entitlement?.plan ?? "free") as Standing["plan"], trialEndsAt: (entitlement?.trial_ends_at ?? null) as string | null,
-        replies: Number(usage?.replies ?? 0) };
+        replies: Number(usage?.replies ?? 0), trialRequested: requests.length > 0, reserved: reservations.length > 0 };
     } catch {
       current = null;
     }
@@ -31,6 +33,22 @@ export function refreshStanding() {
     for (const listener of listeners) listener();
   })();
 }
+
+/** Runs a change to the account's interest in Pro, then reads the standing again past any read already running. */
+async function changeInterest(name: string) {
+  await account!.rpc(name, {});
+  await reading;
+  await refreshStanding();
+}
+
+/** Asks for the hosted model's 14-day trial (a Free account that never had one); the admin page starts it. */
+export const requestTrial = () => changeInterest("request_trial");
+
+/** Reserves Pro's founding year, or takes the reservation back: nothing is charged either way. */
+export const reservePro = (on: boolean) => changeInterest(on ? "reserve_pro" : "cancel_pro_reservation");
+
+/** Whether a Free account may still ask for the trial: it never had one, and Pro and a running trial need none. */
+export const mayRequestTrial = (standing: Standing) => standing.plan === "free" && !standing.trialEndsAt;
 
 /** The dev server's `?as=trial` (src/main.tsx): shows this standing without an account, and no read replaces it. */
 export function previewStanding(standing: Standing) {

@@ -41,6 +41,29 @@
   padding: 2px 0;
   text-decoration: underline;
 }
+/* The demo's standing note (DemoBar.tsx): one line centred on the status strip, under where toasts appear. */
+.demo-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  z-index: var(--layer-toast);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+.demo-bar > svg { flex: none; color: var(--accent); }
+.demo-bar > p { min-width: 0; }
+.demo-bar > .primary-button { flex: none; min-height: 30px; text-decoration: none; }
 .boot-state {
   height: 100dvh;
   display: flex;

@@ -1617,7 +1617,7 @@
   /* Pressed, the plus turns a quarter like a seed being twisted into the soil. */
   .phone-capture-mark > svg { transition: rotate var(--motion-settle) var(--ease-settle); }
   .phone-capture:active .phone-capture-mark > svg { rotate: 90deg; }
-  .toast, .storage-error { bottom: calc(112px + env(safe-area-inset-bottom)); }
+  .toast, .storage-error, .demo-bar { bottom: calc(112px + env(safe-area-inset-bottom)); }
   .workspace-center {
     grid-column: 1;
     grid-row: 2;

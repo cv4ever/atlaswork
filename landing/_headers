@@ -1,5 +1,5 @@
-# Cloudflare Pages response headers for atlaswork.app. Scripts: the Cloudflare Web Analytics beacon and the
-# email-address decoder Cloudflare adds to the page; the page has none of its own.
+# Cloudflare Pages response headers for atlaswork.app. Scripts: the page's own source.js (it hands a link's utm_ tags on
+# to the app's links), the Cloudflare Web Analytics beacon and the email-address decoder Cloudflare adds to the page.
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   X-Frame-Options: DENY

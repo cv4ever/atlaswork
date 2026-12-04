@@ -26,6 +26,8 @@ export type App = {
   away: Away | null;
   /** What the agent function is doing for the account (agents-design D76); null signed out. */
   jobs: JobWatch | null;
+  /** The demo anyone can try without signing up (demoTour.ts), whose workspace lives only in the tab. */
+  demo?: boolean;
 };
 
 export const AppContext = createContext<App | null>(null);

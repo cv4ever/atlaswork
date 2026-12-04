@@ -29,7 +29,7 @@ set local role service_role;
 select lives_ok($$ select public.count_usage('memory_learned') $$, 'the agent function counts a place it offered to remember (D80)');
 reset role;
 select is((select count from public.usage_counts where event = 'onboarding_shown' and day = current_date), 2, 'the day keeps one row with the total');
-select is((select count(*)::int from information_schema.columns where table_schema = 'public' and table_name = 'usage_counts'), 3, 'the table holds only day, moment and count');
+select is((select count(*)::int from information_schema.columns where table_schema = 'public' and table_name = 'usage_counts'), 4, 'the table holds only day, moment, link tag and count');
 
 -- Agent usage: callers can neither count their own replies nor erase their spend.
 set local role authenticated;

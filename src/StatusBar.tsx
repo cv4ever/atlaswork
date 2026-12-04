@@ -18,10 +18,10 @@ export function editedAgo(updatedAt: string, now: number) {
 
 /** The save line. It alone follows saves, so a save starting or ending re-renders one line, not the app. */
 function SaveStatus() {
-  const { workbench, actions, signedIn } = useApp();
+  const { workbench, actions, signedIn, demo } = useApp();
   const storageError = useWorkbench((snapshot) => snapshot.storageError);
   const saving = useSyncExternalStore(workbench.subscribeSaving, workbench.isSaving);
-  const where = signedIn ? "to your account" : "on this device";
+  const where = demo ? "in this tab only" : signedIn ? "to your account" : "on this device";
   return (
     <span className={storageError ? "save-failed" : ""}>
       {storageError ? (

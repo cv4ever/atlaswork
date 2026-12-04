@@ -1,10 +1,12 @@
 // Anonymous usage counts (launch plan D8): how many people reach each step of getting started, per day, so we can see
-// where the first run loses people. A call only adds one to today's count for a named moment. It sends no account,
-// device id, cookie or content, and the table keeps no rows per person (`count_usage` in the
-// `20261109120000_usage_counts.sql` migration). Production builds on a real host only: development, tests and the
+// where the first run loses people. A call only adds one to today's count for a named moment, under the campaign tag of
+// the link that brought this device, if any (source.ts). It sends no account, device id, cookie or content, and the
+// table keeps no rows per person (`count_usage` in the `20261109120000_usage_counts.sql` and
+// `20261204120000_pro_interest.sql` migrations). Production builds on a real host only: development, tests and the
 // production builds the speed check and `vite preview` serve on loopback never count. Until 2026-11-15 they did, and
 // with the app closed to strangers every count was such a run; those rows were deleted that day.
 import { backend } from "./account.ts";
+import { linkSource } from "./source.ts";
 
 export const usageEvents = ["onboarding_shown", "onboarding_domains", "onboarding_crew", "onboarding_ready",
   "onboarding_finished", "onboarding_skipped", "own_domain_added", "starter_built",
@@ -40,7 +42,10 @@ export const usageEvents = ["onboarding_shown", "onboarding_domains", "onboardin
   "describe_stopped",
   // What agents can't do (agents-design D61, 2026-11-20): every reply to you, and those that say they can't do what
   // you asked and propose nothing, so the share shows how often people hit a missing tool. No words are sent.
-  "agent_replied", "agent_cant"] as const;
+  "agent_replied", "agent_cant",
+  // Interest in Pro (launch plan D12, step 2): the signed-out demo opened. The database counts trial requests and
+  // reservations itself, under the account's link.
+  "demo_opened"] as const;
 export type UsageEvent = (typeof usageEvents)[number];
 
 /** Adds one to today's count for `event`. Fire and forget: a failed count never shows or retries. */
@@ -49,6 +54,6 @@ export function countUsage(event: UsageEvent) {
   void fetch(`${backend.url}/rest/v1/rpc/count_usage`, {
     method: "POST", keepalive: true,
     headers: { apikey: backend.key, "content-type": "application/json" },
-    body: JSON.stringify({ event }),
+    body: JSON.stringify({ event, source: linkSource() }),
   }).catch(() => {});
 }
