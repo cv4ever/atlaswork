@@ -1,11 +1,10 @@
 /**
- * Daily limits per user per UTC day, and the shared Workers AI budget. The function enforces them (index.ts); the app
- * shows the reply caps on Settings → Account. `neurons` is the day's spend across everyone: 10,000 Neurons a day are
- * free, and on Workers Paid (launch plan D6, from 2026-12-04, about €20 a month through 17 Jan 2027) each 1,000 past
- * them costs $0.011, so 50,000 a day stays under about $18 a month with the plan's $5. `userNeurons` is one account's
- * share (about 18 replies at 111 Neurons), so a few heavy replies can't spend it for everyone. No Deno APIs here.
+ * Daily limits per user per UTC day, and the shared Workers AI budget (10,000 free Neurons a day; Carlos keeps to free
+ * tiers, launch plan D6). The function enforces them (index.ts); the app shows the reply caps on Settings → Account.
+ * `userNeurons` is one account's share of that budget (about 18 replies at 111 Neurons), so a few heavy replies can't
+ * spend it for everyone. No Deno APIs here.
  */
-export const caps = { replies: 20, ownReplies: 200, neurons: 50_000, userNeurons: 2_000 };
+export const caps = { replies: 20, ownReplies: 200, neurons: 8_000, userNeurons: 2_000 };
 
 /**
  * Work you hand off (agents-design D73): it counts as `replies` of the day's replies, once for the whole job, and may

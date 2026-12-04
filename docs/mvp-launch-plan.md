@@ -64,8 +64,8 @@ Since 2026-11-27 the source is public under AGPL-3.0. Prices, the provider accou
   - **Workers AI** ([pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)): 10,000 Neurons a day free. The pricing page says they reset at 00:00 UTC, but the account behaves as a rolling 24-hour window: on 2026-11-19 it refused with error 4006 at 00:20 and 01:30 UTC with nothing spent that UTC day, and was free again about 24 hours after the last spend. `@cf/openai/gpt-oss-120b` costs 31,818 Neurons per million input tokens and 68,182 per million output tokens.
     - Cloudflare doesn't keep inputs or outputs after a standard inference request and doesn't train on them ([data usage](https://developers.cloudflare.com/workers-ai/platform/data-usage/)). AI Gateway logging or caching would store them, so leave those off.
     - Cloudflare's [DPA](https://www.cloudflare.com/cloudflare-customer-dpa/) is part of its standard agreement.
-    - **Workers Paid for the trial weeks** (Carlos, 2026-12-04, marketing plan): about 7 trial users at once fit the free 10,000 Neurons, so the account moves to Workers Paid ($5 a month, then $0.011 per 1,000 Neurons past the free daily 10,000) with a budget of about €20 a month through 17 Jan 2027.
-      The function's shared cap rises to 50,000 Neurons a day (`caps.ts`), at most about $18 a month, and the per-account share stays 2,000. The Cloudflare account is shared with ForexTradingTools, so the plan applies to both. Review it at the go/no-go on 18 Jan 2027.
+    - **No Workers Paid** (Carlos, 2026-12-04): the marketing plan proposed Workers Paid for the trial weeks; Carlos declined, keeping to free tiers (Constraints).
+      The free 10,000 Neurons a day carry about 7 trial users at once, so the admin page starts requested trials only as that capacity allows (D12).
   - **Capacity, measured 2026-11-04.**
     A throwaway agent loop ran 20 typical requests on Workers AI `@cf/openai/gpt-oss-120b` against the demo workspace.
     It had a ~250-token system prompt, four tools (`read_notes`, `list_tasks`, `propose_tasks`, `complete_tasks`), `reasoning_effort: "low"`, at most 3 tool calls and a 900-token cap.
@@ -285,8 +285,8 @@ Since 2026-11-27 the source is public under AGPL-3.0. Prices, the provider accou
   Accounts move records off the device (D15), but file bodies stay on it.
   Account data is backed up nightly (D10), so up to a day of changes can be lost.
 - **R2 LLM capacity and cost.**
-  The spike measured 55 Neurons a reply (D6); the live engine averaged 111 on the demo workspace, so Workers AI's free tier covers about 90 replies a day. The function's global cap stopped at 8,000 Neurons (about 72) until 2026-12-04, and at 50,000 (about 450) since, on Workers Paid (D6).
-  Per-user caps: 20 replies and 2,000 Neurons a day, so 25 heavy accounts at most can spend the shared budget; Free accounts reach it only through a trial the admin page starts (D12).
+  The spike measured 55 Neurons a reply (D6); the live engine averaged 111 on the demo workspace, so Workers AI's free tier covers about 90 replies a day, and the function's global cap stops at 8,000 Neurons (about 72).
+  Per-user caps: 20 replies and 2,000 Neurons a day, so four heavy accounts at most can spend the shared budget; Free accounts reach it only through a trial the admin page starts (D12), about 7 at once.
   Routines will use the same budget once they're real.
   Growth means paid inference (about $0.0012 a reply at 111 Neurons).
   Cost grows with how much an agent can see and with history (capped at 12 messages).
