@@ -102,6 +102,12 @@ export type Snapshot = {
    */
   noRuns?: true;
   /**
+   * Every one of the account's computers (agents-design D88), which every agent sees: whether it's on, when it last
+   * asked for work, what its own window lets agents do there, and its status as it last reported it (`computer_status`).
+   * Only the agent and routines functions set it; one a browser sends is replaced.
+   */
+  computers?: ComputerSeen[];
+  /**
    * Image notes the agent may look at (agents-design D58), by the name `read_image` takes. The browser sends the image
    * when the loop pauses on it, and the function has it described before the model reads on. Older browsers send none.
    */
@@ -163,6 +169,16 @@ export type Learning = { what: string; folder: string; place: string; replaces?:
  * the first file tool moves the job to that computer.
  */
 export type Folder = { place: string; name: string; files: string[]; id?: string; computer?: { id: string; name: string } };
+/**
+ * What a computer's desktop app reports about it every few minutes (agents-design D88): memory and each fixed drive in
+ * bytes, processor cores, and seconds since Windows started. Nothing in it names a file or a person.
+ */
+export type Status = { memory: { total: number; free: number }; drives: { name: string; total: number; free: number }[]; cores: number; uptime: number };
+/**
+ * One of the account's computers as an agent sees it (D88): `on` when it asked for work in the last half minute, `seen`
+ * when it last did (ISO), what its own window lets agents do there (`lets`), and its last status with when it came.
+ */
+export type ComputerSeen = { name: string; on: boolean; seen?: string; lets: ("search" | "tidy" | "commands")[]; status?: Status & { at: string } };
 
 /** A command and its checked arguments, which the browser turns into a Workbench Proposal; the model never writes records. */
 export type Draft = { command: string; args: Record<string, string | string[] | Record<string, string>[]> };

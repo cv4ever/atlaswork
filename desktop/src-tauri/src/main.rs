@@ -12,13 +12,14 @@
 // jobs, opening only the folders linked here and, while search is on, the ones on its search list; for a request asked
 // in this window it may ask, on its stdout, to show a file or folder it found, which this app checks again before
 // opening it in its own app (D78). A tidy job's moves come the same way (D79), and so does a command (D86): this app,
-// never the helper, checks and makes them or runs it, and answers on the helper's stdin (tidy.rs, run.rs). It updates
-// itself between jobs (D85, update.rs).
+// never the helper, checks and makes them or runs it, and answers on the helper's stdin (tidy.rs, run.rs). The helper
+// asks it for this computer's status every few minutes too (D88, stats.rs). It updates itself between jobs (D85, update.rs).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod approve;
 mod run;
 mod secrets;
+mod stats;
 mod tidy;
 mod update;
 
@@ -325,12 +326,15 @@ fn spawn_helper(app: &AppHandle, token: &str) -> std::io::Result<std::process::C
 }
 
 /// What a helper asks of this app on its stdout: to show a file or folder a reply found, for a request asked in this
-/// app's window (D78), to make a tidy job's moves, or put them back (D79), or to run a command (D86).
+/// app's window (D78), to make a tidy job's moves, or put them back (D79), to run a command (D86), or for this
+/// computer's status (D88).
 #[derive(Deserialize)]
 struct HelperAsk {
     show: Option<Shown>,
     tidy: Option<tidy::Order>,
     run: Option<run::Order>,
+    #[serde(default)]
+    stats: bool,
 }
 #[derive(Deserialize)]
 struct Shown {
@@ -360,6 +364,10 @@ fn hear_helper(app: &AppHandle, stdout: ChildStdout) {
         if let Some(order) = ask.run {
             let app = app.clone();
             std::thread::spawn(move || answer(&app, serde_json::json!({ "ran": run_here(&app, order) })));
+            continue;
+        }
+        if ask.stats {
+            answer(app, serde_json::json!({ "stats": stats::read() }));
             continue;
         }
         let Some(show) = ask.show else { continue };

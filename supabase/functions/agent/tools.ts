@@ -23,6 +23,8 @@ const toolDefs = {
     from: { type: ["string", "null"], description: "Earliest start, HH:MM; null for 08:00." },
     to: { type: ["string", "null"], description: "Latest end, HH:MM; null for 20:00." },
     minutes: { type: ["integer", "null"], description: "Shortest slot worth listing, in minutes; null for 30." } }, ["date"]),
+  computer_status: fn("computer_status", toolTexts.computer_status, {
+    computer: { type: ["string", "null"], description: "One computer's name as listed; null for every computer." } }, []),
 };
 
 /** Lookups the function runs against an outside account rather than the snapshot (D74): offered only once it's connected. */
@@ -31,8 +33,12 @@ export const outsideTools = new Set(["read_calendar", "free_time"]);
 /** Whether the page lines are too long for every call (`limits.pageFacts`): then the prompt keeps their places and goals, and read_pages has the rest. */
 export const foldsPages = (snapshot: Snapshot) => (snapshot.pages ?? []).join("\n").length > limits.pageFacts;
 
-/** Whether a built-in read tool is offered: by the agent's permissions, or read_pages when the pages are folded. */
-export const offers = (snapshot: Snapshot, name: string) => name === "read_pages" ? foldsPages(snapshot) : snapshot.tools.includes(name);
+/**
+ * Whether a built-in read tool is offered: by the agent's permissions, read_pages when the pages are folded, and
+ * computer_status to every agent while the account has a computer (D88): it reads what the computers reported, never them.
+ */
+export const offers = (snapshot: Snapshot, name: string) => name === "read_pages" ? foldsPages(snapshot)
+  : name === "computer_status" ? !!snapshot.computers?.length : snapshot.tools.includes(name);
 
 /**
  * The commands that wait for a read tool in a reply (`Command.after`, D57), by name, with the tool they wait for. A read
@@ -92,7 +98,7 @@ const whereTool = (snapshot: Snapshot) => fn("remember_where", toolTexts.remembe
 export const lookupTools = new Set(Object.keys(toolDefs));
 export const progressOf: Record<string, string> = { read_notes: "Reading notes", list_tasks: "Checking open tasks", read_pages: "Looking at the pages", search_files: "Searching your files",
   read_file: "Reading a file", read_image: "Looking at an image", remember: "Remembering", read_calendar: "Checking your calendar", free_time: "Finding free time",
-  search_computer: "Searching your computer", open_file: "Opening a file", remember_where: "Remembering where it is" };
+  search_computer: "Searching your computer", open_file: "Opening a file", remember_where: "Remembering where it is", computer_status: "Checking your computers" };
 export const builtinTools = new Set([...lookupTools, ...Object.keys(fileTools), "search_computer", "open_file", "read_image", "remember", "remember_where"]);
 export const lookupsOf = (snapshot: Snapshot) => snapshot.commands.flatMap((command) => command.lookup ?? []);
 

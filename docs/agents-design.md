@@ -1394,6 +1394,15 @@ Agreed on 2026-10-19 and built the same day (simulated replies). Decisions are n
   4a. Commands in routines, built 2026-12-05 (Carlos chose "only the allow list"): a routine's request offers `run_command` on the computers with commands on, kept to its runner's usual computer (`Agent.worksOn`), on the page (`src/room/routineRound.ts`) and in the routines function (`supabase/functions/routines/run.ts`); a full-write runner's command then asks for its job unapproved (`{"run": {…, "tried": true}}`, `tryRun` in `src/running.ts`), so only that computer's allow list lets it run while nobody watches, and anything else waits on its card for Run.
   4. A Linux helper for an always-on server: the helper alone, paired from a terminal and run as a systemd service.
   **Not in the first version.** Commands that ask for input, admin rights, a computer per task other than per chat, commands on a phone, and Windows code signing (Carlos chose later, 2026-12-05).
+- **D88 Every agent sees every computer and its status** (2026-12-05, decided; first version built the same day: Carlos asked Atlas for the free disk space and memory of all his computers, and Atlas asked him to name them; Carlos chose the list every agent sees with a status report over the list alone and over one command sent to several computers).
+  Extends D77, D84 and D86.
+  **What.** The prompt lists every one of the account's computers for every agent: whether it's on or when it was last seen, and what its own window lets agents do there.
+  A computer's name lets an agent do nothing by itself: what an agent may do there stays behind that computer's switches and the agent's permissions, so hiding the list from some agents would protect nothing and only stop them saying which switch to turn on.
+  **Status.** Every 5 minutes the helper asks the desktop app for this computer's status, which the app reads from Windows itself, never through a command (`desktop/src-tauri/src/stats.rs`): free and total space on each fixed drive, memory, processor cores and time since start.
+  The helper's next poll records it on the computer's row (`stats`, `stats_at`, migration `20261205230000_computer_status.sql`), which only the functions read.
+  `computer_status`, offered to every agent while the account has a computer, answers from those reports for every computer or one by name, with when each came; nothing runs on the computers, so there is no card and no Run.
+  The agent and routines functions read the account's computers once per request and set the list (`withRoster` in `supabase/functions/agent/roster.ts`), replacing any a browser sent.
+  **Not in the first version.** The status in Settings → Computers, processor load, battery, and a warning when a drive is nearly full.
 
 ### Routines
 

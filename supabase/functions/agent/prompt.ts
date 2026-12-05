@@ -4,6 +4,7 @@ import { groundRules, lineTemplates, limits, aboutYou } from "./texts.ts";
 import type { GroundRule, LineTemplate } from "./texts.ts";
 import type { Folder, Snapshot } from "./contract.ts";
 import { computerOf, foldsPages, showsHere } from "./tools.ts";
+import { rosterLine } from "./roster.ts";
 
 /** "Office PC, Laptop and Old PC". */
 const joined = (names: string[]) => names.join(", ").replace(/, ([^,]*)$/, " and $1");
@@ -100,6 +101,8 @@ export function promptParts(snapshot: Snapshot, texts: PromptTexts = { rules: gr
         : fill(templates.folderItem, { name: folder.name, place: folder.place, count: folder.files.length })).join("; "),
       files: snapshot.folders.flatMap((folder) => folder.files).slice(0, limits.titles).join(", ") }),
     snapshot.images?.length && line("workspace", "images", { images: snapshot.images.slice(0, limits.titles).map((name) => `“${name}”`).join(", ") }),
+    // Every one of the account's computers, for every agent (D88); what each lets agents do is its own switches'.
+    snapshot.computers?.length && line("workspace", "computers", { computers: rosterLine(snapshot.computers, snapshot.zone) }),
     // Computers to search (D78, D84): their lists stay there, so only their names are here; one search asks them all.
     snapshot.search && line("workspace", "computerSearch", { computer: snapshot.search.others?.length
       ? `computers ${joined([snapshot.search.name, ...snapshot.search.others])} (one search asks them all)`

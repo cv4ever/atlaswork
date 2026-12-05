@@ -9,13 +9,15 @@ import { systemPrompt } from "./prompt.ts";
 import { toldOf, warningKinds, warningsIn } from "./warnings.ts";
 import type { WarningKind } from "./warnings.ts";
 import type { ToolUse } from "../../../src/model.ts";
+import { statusText } from "./roster.ts";
 
 const key = (text: string) => text.trim().toLocaleLowerCase();
 const words = (text: string) => key(text).split(/\W+/u).filter((word) => word.length > 2);
 const clip = (text: string, max: number) => text.length > max ? `${text.slice(0, max)}…` : text;
 
 /** The argument a built-in read, file or image tool is about, which the chat names beside it (agents-design D81). */
-const aboutArg: Record<string, string> = { read_notes: "query", list_tasks: "due_by", search_files: "query", search_computer: "query", read_file: "path", read_image: "name" };
+const aboutArg: Record<string, string> = { read_notes: "query", list_tasks: "due_by", search_files: "query", search_computer: "query", read_file: "path", read_image: "name",
+  computer_status: "computer" };
 
 /** What one tool call looked at, as the reply's sources say it: the tool and the words, day or file it was about. */
 export function usedOf(call: ToolCall): ToolUse {
@@ -209,6 +211,7 @@ export function runTool(snapshot: Snapshot, call: ToolCall, state: State): strin
       .join("\n\n") : "No notes match.";
   }
   if (name === "read_pages") return (snapshot.pages ?? []).join("\n");
+  if (name === "computer_status") return statusText(snapshot.computers, args.computer, Date.now(), snapshot.zone);
   if (listening) return remember(snapshot, args, state);
   if (where) return rememberWhere(snapshot, args, state);
   if (name === "list_tasks") {

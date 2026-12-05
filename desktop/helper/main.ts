@@ -1,11 +1,11 @@
 // The desktop app's helper (agents-design D77): a compiled Deno program the app starts once this computer is paired.
 // It reads its settings from the first line on stdin (the computer's token, the project's address and publishable
 // key, the folders linked on this computer, its search list while search is on, D78, and the app's version, D85), and
-// each later line is the folders and the search list again after either changed, or what the app did with a tidy job
-// or a command.
-// It asks for this computer's next job (`computer_poll`, which records the version) every 10 s, and every 3 s while its
-// account has a job open or had one in the last minute (D84), runs each one here (job.ts) and has the agent function
-// land it. It keeps the search index of its
+// each later line is the folders and the search list again after either changed, what the app did with a tidy job
+// or a command, or this computer's status (D88), which it asks the app for when it starts and every 5 minutes.
+// It asks for this computer's next job (`computer_poll`, which records the version, and the status once after each
+// report) every 10 s, and every 3 s while its account has a job open or had one in the last minute (D84), runs each
+// one here (job.ts) and has the agent function land it. It keeps the search index of its
 // search list (search.ts) in its working folder, refreshed when it starts, when the list changes and every 15
 // minutes, and answers from it the searches another of the account's computers asks of this one (D84). On its stdout
 // it asks the app to show a file or folder a reply found, for a request asked in the app's own window with this
@@ -15,6 +15,8 @@
 // happened, never what was asked, answered or found.
 import { AgentError } from "../../supabase/functions/agent/logic.ts";
 import { partsOf } from "../../supabase/functions/agent/searches.ts";
+import { statusLimits, statusOf } from "../../supabase/functions/agent/roster.ts";
+import type { Status } from "../../supabase/functions/agent/contract.ts";
 import type { Answer } from "../../supabase/functions/agent/searches.ts";
 import { imageForAgent, officeOf, pdfText } from "./files.ts";
 import { finishing } from "./finish.ts";
@@ -93,12 +95,12 @@ class Removed extends Error {}
 
 /**
  * This computer's next job, or null, whether its account has a job open or had one in the last minute, and a search
- * another of its computers asks of this one (D84), or null.
+ * another of its computers asks of this one (D84), or null. `stats` is the app's latest status report, if one is new (D88).
  */
-async function poll(settings: Settings): Promise<{ job: Claimed | null; busy: boolean; search: { id: string; query: string } | null }> {
+async function poll(settings: Settings, stats?: Status): Promise<{ job: Claimed | null; busy: boolean; search: { id: string; query: string } | null }> {
   const response = await fetch(`${settings.supabaseUrl}/rest/v1/rpc/computer_poll`, {
     method: "POST", headers: { apikey: settings.publishableKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ p_token: settings.token, ...settings.version && { p_version: settings.version } }),
+    body: JSON.stringify({ p_token: settings.token, ...settings.version && { p_version: settings.version }, ...stats && { p_stats: stats } }),
   });
   if (response.status === 403) throw new Removed();
   if (!response.ok) throw new Error(`computer_poll answered ${response.status}`);
@@ -150,6 +152,8 @@ async function main() {
   // The app keeps stdin open while it runs, sending the folders and the search list again when either changes, and
   // what it did with a tidy job or a command; when it closes, so does this. Before it updates it asks this to finish (D85).
   const finish = finishing();
+  // The app's latest status report (D88), until a poll records it.
+  let report: Status | undefined;
   const stop = () => {
     log("finished, so the app can update");
     Deno.exit(0);
@@ -163,6 +167,7 @@ async function main() {
             if (finish.ask()) stop();
           } else if ("tidied" in changed) app.heard(changed.tidied);
           else if ("ran" in changed) runner.heard(changed.ran);
+          else if ("stats" in changed) report = statusOf(changed.stats) ?? report;
           else {
             const list = JSON.stringify(settings.search);
             settings.folders = foldersOf(changed.folders);
@@ -182,6 +187,10 @@ async function main() {
   log(`started${settings.version ? ` (app ${settings.version})` : ""} with ${opens(settings)}`);
   void reindex();
   setInterval(() => void reindex(), reindexMs);
+  // The app reads this computer's status (D88); the next poll records it once.
+  const askStatus = () => console.log(JSON.stringify({ stats: true }));
+  askStatus();
+  setInterval(askStatus, statusLimits.every);
   // An outage is logged when it starts and when it ends, not on every ask.
   let unreachable = "";
   let busy = false;
@@ -189,7 +198,9 @@ async function main() {
     // An update waits for the work this holds: once the app asked, none starts and the helper stops after it.
     if (!finish.begin()) stop();
     try {
-      const asked = await poll(settings);
+      const sent = report;
+      const asked = await poll(settings, sent);
+      if (report === sent) report = undefined;
       const job = asked.job;
       busy = asked.busy;
       if (unreachable) log("reached the account again");

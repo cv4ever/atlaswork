@@ -14,6 +14,8 @@ import { accountRecordsOf, workspaceOf } from "../../../src/records.ts";
 import { ran, tryRun } from "../../../src/running.ts";
 import { normalize, saveThread } from "../../../src/workspace.ts";
 import { createJobs } from "../agent/jobs.ts";
+import { withRoster } from "../agent/roster.ts";
+import type { ComputerRow } from "../agent/roster.ts";
 import { runDue } from "./run.ts";
 import type { Io } from "./run.ts";
 import { createPushes } from "./send.ts";
@@ -66,7 +68,9 @@ function ioFor(user: string, zone: string): Io {
         return completion;
       };
       try {
-        const { asked, outside } = await withCalendar(snapshot, () => calendarFor(rpc, user, env("CONNECTOR_KEY"), google, { zone, today: snapshot.today, calendars: snapshot.calendars }));
+        // Every routine sees the account's computers and their status too (D88).
+        const listed = withRoster(snapshot, await computersOf(user).catch(() => []), Date.now());
+        const { asked, outside } = await withCalendar(listed, () => calendarFor(rpc, user, env("CONNECTOR_KEY"), google, { zone, today: snapshot.today, calendars: snapshot.calendars }));
         const reply = await runAgent(asked, model, () => undefined, undefined, outside ? { outside } : {});
         // No linked folders run here, so a reply never pauses for file tools; one that did would be a bug.
         if ("pending" in reply) throw new Error("it asked for files only a device has.");
@@ -83,13 +87,13 @@ function ioFor(user: string, zone: string): Io {
       const { puts, deletes } = accountRecordsOf(changes, before);
       await rpc("save_workspace_of", { p_user: user, p_puts: Object.fromEntries(puts), p_deletes: deletes });
     },
-    runs: async () => (await commandComputers(user)).map(({ id, name }) => ({ id, name })),
+    runs: async () => (await computersOf(user, "&commands=is.true")).map(({ id, name }) => ({ id, name })),
     async tryRun(ask, agent) {
       const stored = workspaceOf(Object.entries(await rpc("load_workspace_of", { p_user: user }) as Record<string, unknown>));
       if (!stored) throw new Error("the workspace couldn't be read.");
       const before = normalize(stored).data;
       const { computer, job } = tryRun(before, ask);
-      const on = (await commandComputers(user)).some(({ id }) => id === computer.id);
+      const on = (await computersOf(user, "&commands=is.true")).some(({ id }) => id === computer.id);
       const failed = on ? `Couldn't ask ${computer.name}. Try again.` : `Commands are off on ${computer.name}. Turn them on in Atlaswork there.`;
       if (on && await createJobs(rpc).command(user, { agent, thread: ask.thread, message: ask.message }, job, computer.id).then(() => true, () => false)) return;
       const thread = ran(before, ask, job, { failed });
@@ -99,10 +103,10 @@ function ioFor(user: string, zone: string): Io {
   };
 }
 
-/** `user`'s computers with commands on (D86), read with the service role. */
-async function commandComputers(user: string): Promise<{ id: string; name: string }[]> {
+/** `user`'s computers that also match `filter` (PostgREST, such as `&commands=is.true`, D86), oldest first, read with the service role. */
+async function computersOf(user: string, filter = ""): Promise<ComputerRow[]> {
   const key = env("SUPABASE_SERVICE_ROLE_KEY");
-  const response = await fetch(`${env("SUPABASE_URL")}/rest/v1/computers?select=id,name&user_id=eq.${encodeURIComponent(user)}&commands=is.true&order=created_at`,
+  const response = await fetch(`${env("SUPABASE_URL")}/rest/v1/computers?select=id,name,search,tidy,commands,last_seen,stats,stats_at&user_id=eq.${encodeURIComponent(user)}${filter}&order=created_at`,
     { headers: { apikey: key, Authorization: `Bearer ${key}` } });
   if (!response.ok) throw new Error(`computers: HTTP ${response.status}`);
   const rows = await response.json();

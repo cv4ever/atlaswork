@@ -3,7 +3,8 @@
 import type { Effort } from "./responses.ts";
 import { limits } from "./texts.ts";
 import { builtinTools, lookupTools } from "./tools.ts";
-import type { Turn, ToolCall, Arg, Field, Command, Lookup, Snapshot, Folder, Recalled, Land } from "./contract.ts";
+import { seenOf, statusLimits } from "./roster.ts";
+import type { Turn, ToolCall, Arg, Field, Command, Lookup, Snapshot, Folder, Recalled, Land, ComputerSeen } from "./contract.ts";
 
 const isText = (value: unknown, max = limits.text): value is string => typeof value === "string" && value.length <= max;
 const isList = (value: unknown): value is unknown[] => Array.isArray(value) && value.length <= limits.items;
@@ -120,7 +121,7 @@ export function parseSnapshot(raw: string): Snapshot | null {
   try { body = JSON.parse(raw); } catch { return null; }
   if (!isRecord(body)) return null;
   const { agent, everyAgent, person, tools, commands = [], places, pages = [], notes, attachedNote, tasks, history, request, today, zone, calendars, model, effort, folders, images,
-    turns, resume, memory, crew, people, land, search, at, noRuns } = body;
+    turns, resume, memory, crew, people, land, search, at, noRuns, computers } = body;
   const ok = isRecord(agent) && ["name", "role", "instructions", "warmth", "detail"].every((key) => isText(agent[key]))
     && (everyAgent === undefined || isText(everyAgent, limits.everyAgent))
     && (person === undefined || isRecord(person) && isText(person.name, 60) && isText(person.about, 240))
@@ -149,7 +150,8 @@ export function parseSnapshot(raw: string): Snapshot | null {
     && (search === undefined || isRecord(search) && typeof search.id === "string" && uuid.test(search.id) && isText(search.name, 80) && search.name !== ""
       && (search.others === undefined || isList(search.others) && search.others.length <= 10 && search.others.every((name) => isText(name, 80) && name !== ""))
       && (search.off === undefined || search.off === true))
-    && (at === undefined || isAt(at)) && (noRuns === undefined || noRuns === true);
+    && (at === undefined || isAt(at)) && (noRuns === undefined || noRuns === true)
+    && (computers === undefined || Array.isArray(computers) && computers.length <= statusLimits.computers && computers.every((computer) => !!seenOf(computer)));
   if (!ok) return null;
   const note = (item: Record<string, unknown>) => ({ title: item.title, body: item.body, place: item.place }) as Snapshot["notes"][number];
   return {
@@ -180,5 +182,6 @@ export function parseSnapshot(raw: string): Snapshot | null {
       ...Array.isArray(search.others) && search.others.length > 0 && { others: search.others as string[] }, ...search.off === true && { off: true as const } } },
     ...at !== undefined && { at: (({ id, name, found }: NonNullable<Snapshot["at"]>) => ({ id, name, ...found?.length && { found } }))(at as NonNullable<Snapshot["at"]>) },
     ...noRuns === true && { noRuns: true as const },
+    ...Array.isArray(computers) && computers.length > 0 && { computers: computers.map(seenOf) as ComputerSeen[] },
   };
 }

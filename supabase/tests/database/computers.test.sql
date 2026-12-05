@@ -3,7 +3,7 @@
 -- token at once, fails the work waiting for it and forgets where things are on it (D80).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(88);
+select plan(94);
 insert into auth.users (id, invited_at) values ('00000000-0000-0000-0000-000000000501', now()), ('00000000-0000-0000-0000-000000000502', now());
 insert into auth.users (id, is_anonymous) values ('00000000-0000-0000-0000-000000000503', true);
 create temporary table pc (owner text, id uuid, token text);
@@ -71,6 +71,21 @@ set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000502","r
 select is((select version from public.computers where id = (select id from pc where owner = 'b')), '0.6.1',
   'the account reads the version its poll recorded');
 select throws_ok($$ update public.computers set version = '9.9.9' $$, '42501', null, 'and can''t change it');
+set local role anon;
+set local request.jwt.claims = '{"role":"anon"}';
+
+-- Its status (D88, migration 20261205230000_computer_status.sql): the poll records a report with when it came, and one
+-- that isn't an object is left out; the account neither reads nor writes it, only the functions do.
+select is((select public.computer_poll(token, '0.8.0', '{"memory":{"total":16,"free":8},"drives":[],"cores":8,"uptime":60}') -> 'busy' from pc where owner = 'b'),
+  'false'::jsonb, 'a poll may carry the computer''s status');
+select lives_ok($$ select public.computer_poll(token, '0.8.0', '[1]') from pc where owner = 'b' $$, 'as may one whose status isn''t one');
+reset role;
+select is((select stats ->> 'cores' from public.computers where id = (select id from pc where owner = 'b')), '8', 'which keeps the last real report');
+select isnt((select stats_at from public.computers where id = (select id from pc where owner = 'b')), null, 'with when it came');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000502","role":"authenticated"}';
+select throws_ok($$ select stats from public.computers $$, '42501', null, 'the account doesn''t read it');
+select throws_ok($$ update public.computers set stats = '{}' $$, '42501', null, 'nor write it');
 set local role anon;
 set local request.jwt.claims = '{"role":"anon"}';
 

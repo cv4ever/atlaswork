@@ -25,9 +25,10 @@ p256 = { version = "0.13", features = ["pkcs8"] }
 sha2 = "0.10"
 base64 = "0.22"
 
-# MoveFileExW without replacing, for tidying (D79, src/tidy.rs); already in the tree through tauri.
+# MoveFileExW without replacing, for tidying (D79, src/tidy.rs), and drive space, memory and uptime for this computer's
+# status (D88, src/stats.rs); already in the tree through tauri.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_System_SystemInformation"] }
 
 [profile.release]
 codegen-units = 1

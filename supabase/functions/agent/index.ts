@@ -19,6 +19,8 @@ import { searchAnswerOf, searchLimits } from "./searches.ts";
 import type { Part } from "./searches.ts";
 import { tidyAskIn, tidyJobOf, withTidy } from "./tidy.ts";
 import { runAskIn, runJobOf, withRuns } from "./shell.ts";
+import { withRoster } from "./roster.ts";
+import type { ComputerRow } from "./roster.ts";
 import type { Landing } from "./away.ts";
 import type { Answered } from "./contract.ts";
 import { background as handedOff } from "./caps.ts";
@@ -321,11 +323,13 @@ async function ranOn(user: string, worker: string, job: { id: string; thread_id:
 }
 
 /**
- * The account's computers with commands on (D86), which a command may name, when this request offers `run_command`:
- * only the one the agent works on when the chat chose one, none when it chose none (D86 slice 2).
+ * The account's computers with commands on (D86) among `computers`, which a command may name, when this request offers
+ * `run_command`: only the one the agent works on when the chat chose one, none when it chose none (D86 slice 2).
  */
-const runnable = async (user: string, snapshot: Snapshot) => snapshot.commands.some((command) => command.name === "run_command") && snapshot.land?.on !== "none"
-  ? (await computersOf(user, "&commands=is.true")).filter(({ id }) => !snapshot.land?.on || id === snapshot.land.on).map(({ id, name }) => ({ id, name })) : [];
+const runsIn = (computers: ComputerRow[], snapshot: Snapshot) => snapshot.commands.some((command) => command.name === "run_command") && snapshot.land?.on !== "none"
+  ? computers.filter(({ id, commands }) => commands === true && (!snapshot.land?.on || id === snapshot.land.on)).map(({ id, name }) => ({ id, name })) : [];
+const runnable = async (user: string, snapshot: Snapshot) => snapshot.commands.some((command) => command.name === "run_command")
+  ? runsIn(await computersOf(user, "&commands=is.true"), snapshot) : [];
 
 /** "Test" in Settings or an agent's Profile: proves the stored key, address and model answer, without any workspace content. */
 async function testOwnModel(userId: string, choice: Pick<Snapshot, "model" | "effort">) {
@@ -544,9 +548,9 @@ function carryOn(body: unknown) {
 const json = (value: unknown) => new Response(JSON.stringify(value), { headers: { ...cors, "Content-Type": "application/json" } });
 
 /** `user`'s computers that also match `filter` (PostgREST, such as `&search=is.true`), oldest first, read with the service role. */
-async function computersOf(user: string, filter = ""): Promise<{ id: string; name: string; tidy?: boolean; commands?: boolean; last_seen?: string | null }[]> {
+async function computersOf(user: string, filter = ""): Promise<ComputerRow[]> {
   const key = env("SUPABASE_SERVICE_ROLE_KEY");
-  const rows = await fetch(`${supabaseUrl}/rest/v1/computers?select=id,name,tidy,commands,last_seen&user_id=eq.${encodeURIComponent(user)}${filter}&order=created_at`, {
+  const rows = await fetch(`${supabaseUrl}/rest/v1/computers?select=id,name,search,tidy,commands,last_seen,stats,stats_at&user_id=eq.${encodeURIComponent(user)}${filter}&order=created_at`, {
     headers: { apikey: key, Authorization: `Bearer ${key}` } }).then((response) => response.ok ? response.json() : Promise.reject(new Error(`computers: ${response.status}`)));
   return Array.isArray(rows) ? rows : [];
 }
@@ -711,21 +715,20 @@ Deno.serve(async (request) => {
   // searches none; its job never moved.
   // Where the agent works (D86 slice 2): the chat's computer alone, or none at all; absent, any of them.
   const on = snapshot.land?.on;
+  // Every one of the account's computers, read once: every agent sees them all and their status (D88), and searching,
+  // tidying and commands keep to the ones whose switches are on.
+  const computers = await computersOf(user.id).catch((cause) => { console.warn(`computers: ${String(cause).slice(0, 120)}`); return []; });
   const searching = snapshot.land && !claims && kept.tools.includes("search_computer") && on !== "none"
-    ? (await computersOf(user.id, "&search=is.true").catch((cause) => { console.warn(`computers: ${String(cause).slice(0, 120)}`); return []; }))
-      .filter((computer) => !on || computer.id === on)
-    : [];
+    ? computers.filter((computer) => computer.search === true && (!on || computer.id === on)) : [];
   const search = searchedComputer(kept, searching);
   // Tidying (D79) only where that computer has it on.
   const tidies = !!search && searching.some((computer) => computer.id === search.id && computer.tidy === true);
-  // Where a job runs (D84) is the function's to say: one a browser sends is dropped.
-  const placed: Snapshot = withTidy(search ? { ...kept, search, at: undefined, images: undefined } : { ...kept, search: undefined, at: undefined }, tidies);
+  // Where a job runs (D84) is the function's to say, and which computers there are (D88): any a browser sends is dropped.
+  const placed: Snapshot = withRoster(withTidy(search ? { ...kept, search, at: undefined, images: undefined } : { ...kept, search: undefined, at: undefined }, tidies),
+    computers, Date.now());
   // Commands (D86) only for the account's computers with them on, by name; a chat that works on no computer drops
   // them without the agent hearing they're off.
-  const unpaused = withRuns(placed, (await runnable(user.id, placed).catch((cause) => {
-    console.warn(`computers: ${String(cause).slice(0, 120)}`);
-    return [];
-  })).map((computer) => computer.name), on === "none");
+  const unpaused = withRuns(placed, runsIn(computers, placed).map((computer) => computer.name), on === "none");
   const admitted = claims ? await admission.resume(user.id, claims.nonce) : await admission.admit(user.id, background ? "background" : "reply");
   if ("error" in admitted) return refuse(admitted.status, admitted.error);
   // Every chat reply and hand-off is a job (D76), stored with what it was asked and claimed by this run. A leg that
