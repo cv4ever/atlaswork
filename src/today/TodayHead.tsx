@@ -18,7 +18,7 @@ import { useDaySteps } from "./steps.ts";
 /** The sun's eight rays, long and short in turn. */
 const skyRays = [0, 45, 90, 135, 180, 225, 270, 315].map((turn, index) => ({ turn, d: index % 2 ? "M0 -8.6 V-10.6" : "M0 -8.6 V-12.4" }));
 
-function SunFace() {
+export function SunFace() {
   return (
     <>
       <g className="sky-rays">{skyRays.map(({ turn, d }) => <path key={turn} d={d} transform={`rotate(${turn + 22.5})`} />)}</g>
@@ -32,7 +32,7 @@ function SunFace() {
  * Tonight's moon (`moonPhase` in sky.ts): the unlit disc faintly, the lit part between its rim and the terminator, an
  * ellipse whose width follows the phase. Lit on the right while waxing; the southern hemisphere sees it mirrored.
  */
-function MoonFace({ phase, south }: { phase: number; south: boolean }) {
+export function MoonFace({ phase, south }: { phase: number; south: boolean }) {
   const turn = Math.cos(2 * Math.PI * phase);
   const waxing = phase < 0.5;
   const terminator = waxing ? (turn > 0 ? 0 : 1) : (turn < 0 ? 0 : 1);
@@ -63,7 +63,7 @@ export function TodayHead() {
     <header className="today-hero">
       <div className="today-hero-title">
         <h1>
-          {name ? `${greeting}, ${name}` : greeting}
+          {greeting}{name && <span className="today-hero-name">, {name}</span>}
           {/* Phones show the sun or tonight's moon after the greeting; the day line below draws it at its hour. */}
           <svg className="today-sky-badge" viewBox={sky.state === "night" ? "-7.5 -7.5 15 15" : "-13 -13 26 26"} aria-hidden="true">
             {sky.state === "night" ? <MoonFace phase={sky.phase} south={sky.south} /> : <SunFace />}
@@ -71,6 +71,8 @@ export function TodayHead() {
         </h1>
         <p><time dateTime={today}>{formatDate(new Date(now), { weekday: "long", month: "long", day: "numeric" })}</time><span aria-hidden="true"> · </span>{summary}</p>
       </div>
+      {/* A phone's Today shows the greeting and this short date on one line; the sentence's numbers head Next (D86). */}
+      <time className="today-hero-short" dateTime={today}>{formatDate(new Date(now), { weekday: "short", month: "short", day: "numeric" })}</time>
       <Tip label="Customize this page"><button className="icon-button widgets-button" aria-label="Customize this page" onClick={() => actions.setUi({ modal: "widgets" })}>
         <SlidersHorizontal size={18} />
       </button></Tip>

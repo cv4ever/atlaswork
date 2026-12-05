@@ -1,10 +1,11 @@
-// The phone's Today (agents-design D86, Carlos's pick O2 of 2026-12-05): the crew first. Their faces across the top (a
+// The phone's Today (agents-design D86, Carlos's pick O2 of 2026-12-05): the crew first. Under a one-line head, the day
+// as a ribbon (the sun at now, buds for timed tasks, rings for timed steps), the crew's faces (a
 // ring and a count on whoever waits on you, a dot for news; a tap opens their chat), one card at a time for what they
 // bring today (a next step for your yes, a question a routine left, ideas, a brief), each a speech bubble whose tail
 // points at its speaker's face, the next three things to do, and a field that asks Atlas. The whole day (day line,
 // tray, parts, Coming up, widgets) is one tap away. Larger screens never show any of it (today.css).
 import { useRef, useState } from "react";
-import type { ReactElement, ReactNode } from "react";
+import type { CSSProperties, ReactElement, ReactNode } from "react";
 import { ArrowUp, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, MessageCircle } from "lucide-react";
 import { needsYou } from "../agents.ts";
 import { useApp, useView } from "../appContext.ts";
@@ -14,7 +15,9 @@ import type { Agent } from "../model.ts";
 import { atlasId } from "../model.ts";
 import { TaskRows } from "../pageGrid/TaskRows.tsx";
 import { Tip } from "../Popups.tsx";
-import { atlasLineOf, clockOf, minuteNow, nextUpOf } from "./day.ts";
+import { skyAt } from "../sky.ts";
+import { atlasLineOf, clockOf, dayParts, lineShare, minuteNow, minuteOf, nextUpOf, placedAt } from "./day.ts";
+import { MoonFace, SunFace } from "./TodayHead.tsx";
 import { useDaySteps } from "./steps.ts";
 import { FirstMorningRow } from "./Notices.tsx";
 import { OtherTime } from "./TodayCrew.tsx";
@@ -56,8 +59,63 @@ function CrewFaces() {
   );
 }
 
-/** What waits on you, one card at a time: answer it, put it off, talk it over, or swipe to the next. */
-function CrewDeck() {
+/**
+ * The day as a slim ribbon from 07:00 to 23:00 under the head (Carlos's U3 of 2026-12-05): the sun or tonight's moon at
+ * now, the hours gone pale, each timed task a bud in its domain's colour (a flower once ticked) that opens it, and each
+ * timed next step a dashed ring that brings its card to the front of the deck. The whole day keeps the full day line.
+ */
+function DayRibbon({ onStep }: { onStep: (key: string) => void }) {
+  const { actions } = useApp();
+  const now = useView((view) => view.now);
+  const daypart = useView((view) => view.daypart);
+  const today = useView((view) => view.today);
+  const shown = useView((view) => view.todayDay);
+  const domains = useView((view) => view.domains);
+  const steps = useDaySteps();
+  const minute = minuteNow(now);
+  const share = lineShare(minute);
+  const sky = skyAt(new Date(now), daypart);
+  const timed = dayParts.flatMap((part) => shown.parts[part.part])
+    .flatMap((task) => { const at = minuteOf(placedAt(task, today)); return at === null ? [] : [{ task, at }]; });
+  // The sun rides an arc over the ribbon, highest at its middle (px from the top).
+  const sunTop = 26 - 18 * 4 * share * (1 - share);
+  return (
+    <div className="phone-sky" aria-label="Your day" style={{ "--now": share } as CSSProperties}>
+      <svg className="phone-sky-land" viewBox="0 0 1000 56" preserveAspectRatio="none" aria-hidden="true">
+        <path className="day-line-arc" d="M12 28 Q500 -8 988 28" />
+        <path className="day-line-hill" d="M0 38 C160 30 300 36 460 34 S800 28 1000 36 V56 H0Z" />
+      </svg>
+      <span className="phone-sky-past" aria-hidden="true" />
+      <svg className="phone-sky-sun" viewBox={sky.state === "night" ? "-7.5 -7.5 15 15" : "-13 -13 26 26"} aria-hidden="true"
+        style={{ "--at": share, top: sunTop } as CSSProperties}>
+        {sky.state === "night" ? <MoonFace phase={sky.phase} south={sky.south} /> : <SunFace />}
+      </svg>
+      {timed.map(({ task, at }) => (
+        <Tip key={task.id} label={`${clockOf(at)} ${task.title}`}>
+          <button className="phone-sky-bud" data-done={task.done || undefined} aria-label={`${clockOf(at)}: ${task.title}${task.done ? ", done" : ""}`}
+            style={{ "--at": lineShare(at), "--hue": domains.find((domain) => domain.name === task.domain)?.hue || "var(--accent)" } as CSSProperties}
+            onClick={() => actions.editTask(task)} />
+        </Tip>
+      ))}
+      {steps.flatMap((step) => step.minute === undefined ? [] : [
+        <Tip key={step.key} label={`${clockOf(step.minute)} ${step.title}? ${step.agent.name} asks`}>
+          <button className="phone-sky-step" aria-label={`${step.agent.name} suggests ${step.title} at ${clockOf(step.minute)}`}
+            style={{ "--at": lineShare(step.minute) } as CSSProperties} onClick={() => onStep(`step-${step.key}`)} />
+        </Tip>,
+      ])}
+      <p className="phone-sky-hours" aria-hidden="true">
+        {[7, 11, 15, 19, 23].filter((hour) => Math.abs(lineShare(hour * 60) - share) > 0.14).map((hour) => (
+          <span key={hour} style={{ "--at": lineShare(hour * 60) } as CSSProperties}>{String(hour).padStart(2, "0")}</span>
+        ))}
+        <span className="phone-sky-now" style={{ "--at": share } as CSSProperties}>Now {clockOf(minute)}</span>
+      </p>
+    </div>
+  );
+}
+
+/** What waits on you, one card at a time: answer it, put it off, talk it over, or swipe to the next. `jump` brings a
+ *  card to the front (a step's ring on the ribbon), once per request. */
+function CrewDeck({ jump }: { jump: { key: string; n: number } | null }) {
   const { actions } = useApp();
   const steps = useDaySteps();
   const asks = useView((view) => view.todayAsks);
@@ -72,6 +130,7 @@ function CrewDeck() {
   // The next card rises in only once you've moved the deck, never on load (DESIGN.md, motion).
   const [moved, setMoved] = useState(false);
   const start = useRef<number | null>(null);
+  const [jumped, setJumped] = useState(0);
   const news = briefs.filter((entries) => !steps.some((step) => step.agent.id === entries[0].brief.agent.id));
   const cards: Card[] = [
     // The first morning's question leads until it's answered or put off (agents-design D35, D86).
@@ -102,6 +161,11 @@ function CrewDeck() {
       };
     }),
   ];
+  if (jump && jump.n !== jumped) {
+    setJumped(jump.n);
+    const found = cards.findIndex((card) => card.key === jump.key);
+    if (found >= 0) { setIndex(found); setMoved(true); }
+  }
   if (!cards.length) {
     const line = atlasLineOf(open, focus, steps, today, minuteNow(now));
     // Nothing waits: Atlas's line on what matters most, a bubble from his face like every card.
@@ -155,11 +219,12 @@ function CrewDeck() {
   );
 }
 
-/** The next three things to do today, ticked here like any task row, and the way into the whole day. */
+/** The next three things to do today, ticked here like any task row, under how many are left and how many are late,
+ *  and the way into the whole day. */
 function NextUp() {
   const { actions } = useApp();
   const shown = useView((view) => view.todayDay);
-  const open = useView((view) => view.todayTasks.open);
+  const { open, done, lateCount: late } = useView((view) => view.todayTasks);
   const focus = useView((view) => view.todayFocus);
   const today = useView((view) => view.today);
   const now = useView((view) => view.now);
@@ -167,9 +232,11 @@ function NextUp() {
   const next = nextUpOf(shown, focus, today, minuteNow(now), new Set(steps.flatMap((step) => step.task ? [step.task.id] : [])));
   return (
     <section className="phone-next" aria-label="Next">
-      <h2>Next</h2>
-      {next.length ? <TaskRows tasks={next} limit={3} showDomain among={open} timeOf={(task) => isClock(task.at) && task.due === today ? task.at : ""} />
-        : <p className="phone-next-empty">Nothing left to do today.</p>}
+      <div className="phone-next-head">
+        <h2>Next</h2>
+        <span>{open.length ? <>{open.length} to go{late > 0 && <> · <b>{late} late</b></>}</> : done.length ? `All ${done.length} done` : "A clear day"}</span>
+      </div>
+      {next.length > 0 && <TaskRows tasks={next} limit={3} showDomain among={open} timeOf={(task) => isClock(task.at) && task.due === today ? task.at : ""} />}
       <button className="secondary-button phone-whole-day" onClick={(event) => {
         actions.setUi({ phoneDay: true });
         event.currentTarget.closest(".today-page")?.scrollIntoView({ block: "start" });
@@ -180,10 +247,12 @@ function NextUp() {
 }
 
 export function PhoneToday() {
+  const [jump, setJump] = useState<{ key: string; n: number } | null>(null);
   return (
     <div className="phone-today">
+      <DayRibbon onStep={(key) => setJump({ key, n: (jump?.n ?? 0) + 1 })} />
       <CrewFaces />
-      <CrewDeck />
+      <CrewDeck jump={jump} />
       <NextUp />
     </div>
   );
