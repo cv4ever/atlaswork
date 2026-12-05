@@ -12,9 +12,9 @@ export const run_command: CommandDef = {
   needs: ["run-commands"],
   when: (request) => !!request.land,
   spec: () => ({
-    description: "Propose running one PowerShell command on one of the person's computers, as them and without admin rights. It runs at once only if that computer's allow list has it; otherwise it waits for the person's Run. Its output comes back to the chat.",
+    description: "Propose running one PowerShell command on one of the person's computers, as them and without admin rights. It runs at once only if that computer's allow list has it; otherwise it waits for the person's Run. It runs after your reply, and what it prints shows on its card, not to you.",
     progress: "Preparing a command",
-    prompt: "When the person asks you to run, check, build, install or change something on one of their computers that a command does, call run_command once with one PowerShell command (no chains with ; or |, so the computer's allow list can match it), the folder it runs in when it matters, and why. Prefer commands that only read; never ask for passwords; say plainly what it will change.",
+    prompt: "When the person asks you to run, check, build, install or change something on one of their computers that a command does, call run_command once with one PowerShell command (no chains with ; or |, so the computer's allow list can match it), the folder it runs in when it matters, and why. Prefer commands that only read; never ask for passwords; say plainly what it will change. The command hasn't run when you answer and you never see what it prints: never say it ran, and never guess or invent its output; say its result will show on the card below.",
     args: {
       computer: { description: "Which of the person's computers runs it, by its name." },
       command: { description: "One PowerShell command, exactly as it should run.", max: runLimits.command },

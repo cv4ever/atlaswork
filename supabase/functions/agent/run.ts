@@ -98,7 +98,9 @@ function propose(command: Command, args: Record<string, unknown>, state: State):
   const summary = Object.entries(draft).map(([name, value]) => `${name}: ${Array.isArray(value) ? value.map(shown).join("; ") : value}`).join("; ");
   // Naming what was left out keeps the reply from claiming more than the proposal holds (seen 2026-11-05).
   if (command.shows) return `Shown with your reply (${summary}). It isn't a proposal; it's on screen as soon as you answer.` + (notes.length ? ` Not included: ${notes.join(" ")}` : "");
-  return `Proposed ${command.name} (${summary}).` + (notes.length ? ` Not included: ${notes.join(" ")} Say only what the proposal holds.` : "");
+  // A command (D86) runs after the reply, so the model never sees its output; seen 2026-12-05 inventing it anyway.
+  const unrun = command.name === "run_command" ? " It has NOT run yet and you will not see its output: don't say it ran and don't state any result." : "";
+  return `Proposed ${command.name} (${summary}).${unrun}` + (notes.length ? ` Not included: ${notes.join(" ")} Say only what the proposal holds.` : "");
 }
 
 /**

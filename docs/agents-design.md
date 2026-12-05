@@ -1370,8 +1370,9 @@ Agreed on 2026-10-19 and built the same day (simulated replies). Decisions are n
   The card shows the command, the computer, the folder and why, then Run and Reject; after it ran, the exit code and output; a command off the list says so beside Run.
   Settings → Account → Computers shows the switch and the allow list in that computer's own window, and other devices "Agents may run commands on it"; the privacy notice says what is kept, and the app is version 0.7.0.
   Checked 2026-12-05: the unit, function, helper and Rust tests, the last running real PowerShell (UTF-8 output, exit code, and a command stopped at a 1 s limit), and the card's seven states in the browser.
-  The database tests passed in the `database` workflow on GitHub (283, run 47525006221).
-  Not checked yet: a run end to end on the local stack, since WSL, and with it Docker, hung on drdoom that day; it comes before the release.
+  The database tests passed in the `database` workflow on GitHub (283, run 47525006221) and on the local stack.
+  End to end on the local stack the same day, with the helper from source and a stand-in for the app whose allow list held `git status`: Atlas (proactive) proposed `git status --short` on "Test PC", which ran at once from the list in 1.7 s with its real output on the card; `Get-Date` came back "Not on Test PC's allow list" and ran after Run in 1.3 s.
+  **Changed from the plan:** in those runs the model wrote made-up output into its reply before anything ran, even with the prompt telling it not to; the tool result now says the command has not run and its output won't reach the agent (`propose` in `run.ts`), after which three of three replies said it was queued.
   2. Output back to the agent: Run then continues the reply with the output, so the agent can go on from it.
   3. Signed approvals: a passkey per approving device, checked by the app, before anyone but Carlos installs.
   4. A Linux helper for an always-on server: the helper alone, paired from a terminal and run as a systemd service.
