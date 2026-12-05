@@ -2,7 +2,7 @@
 // (D62) or a project of your own; either opens the project dialog filled in, as the domain page's ideas do, and Start
 // builds it there. Atlas guides the domain picker; inside a domain its own agent speaks. Returning to Today starts again
 // at the domain picker. Templates and the workspace edit live in starterProjects.ts. Later folds the guide into a reminder.
-// On a phone's Today it is the first card of the crew's deck instead (`card`, agents-design D86): the same steps as
+// On a phone's Today it is the first card of the crew's deck instead (`card`, agents-design D87): the same steps as
 // answer pills under the agent's band, so the question and its answers fit one screen.
 import { useState } from "react";
 import type { CSSProperties, MouseEvent } from "react";
@@ -79,7 +79,7 @@ export default function FirstMorning({ data, name, start, card = false, onStart,
 
   if (card) return (
     <>
-      {/* No face on the card: its tail points at the speaker's face in the crew row above (agents-design D86). */}
+      {/* No face on the card: its tail points at the speaker's face in the crew row above (agents-design D87). */}
       <SpeechTail agentId={speaker.id} />
       <div className="phone-card-body">
         <h2>{line[0]}</h2>

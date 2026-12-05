@@ -123,7 +123,7 @@ export class ChatActions extends ActionCore {
   forgetMemory = (id: string) => {
     if (this.apply((d) => workspace.forgetMemory(d, id))?.changes.deletedMemoryIds) countUsage("memory_forgotten");
   };
-  /** The phone Today's ask field (agents-design D86): your words go to Atlas, whose chat opens to show his reply. */
+  /** The phone Today's ask field (agents-design D87): your words go to Atlas, whose chat opens to show his reply. */
   askAtlas = (text: string) => {
     if (!text.trim()) return;
     this.toAtlas(() => { void this.conversations.send(`agent:${atlasId}`, text.trim(), ""); }, "Atlas is finishing a reply. Your question goes to him right after.");

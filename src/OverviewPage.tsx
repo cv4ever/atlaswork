@@ -1,7 +1,7 @@
 // Today, or the open project's page. Today is the day itself (docs/page-design.md, "Today"; agents-design D75): the
 // greeting, then the day line with the tray and Morning, Afternoon and Evening beside your crew's rail (Atlas's line and
 // each agent's next step for your yes), Coming up across the page, Today's widgets and one kept quote to close. From the
-// evening the tray moves what's left to tomorrow. Phones open on the crew instead (agents-design D86): faces, one card
+// evening the tray moves what's left to tomorrow. Phones open on the crew instead (agents-design D87): faces, one card
 // for what waits on you, the next three tasks and a field that asks Atlas, with all of the above as "the whole day".
 // Each part reads only what it shows (docs/adr/0002) and is its own file in src/today/.
 import { useEffect } from "react";
@@ -54,7 +54,7 @@ export default function OverviewPage() {
   const hidden = useView((shown) => shown.session.todayHidden);
   const phoneDay = useUi((ui) => ui.phoneDay);
   const shows = (card: TodayCard) => !hidden.includes(card);
-  // On a phone the whole day is a visit: leaving Today brings the crew back first next time (agents-design D86).
+  // On a phone the whole day is a visit: leaving Today brings the crew back first next time (agents-design D87).
   useEffect(() => { if (view !== "today" && phoneDay) actions.setUi({ phoneDay: false }); }, [view, phoneDay, actions]);
   return (
     <div className={`overview-page${project ? "" : " today-page"}`} hidden={view ? view !== "today" : !project} data-phone-day={!project && phoneDay || undefined}>

@@ -82,7 +82,7 @@ export type UiState = {
   allBriefs: boolean;
   /** Whether Atlas's plan for the rest of the day shows on Today, as dashed steps (agents-design D75). */
   planning: boolean;
-  /** Phones: whether Today shows the whole day (the day line, tray, parts, Coming up and widgets) instead of the crew first (agents-design D86). */
+  /** Phones: whether Today shows the whole day (the day line, tray, parts, Coming up and widgets) instead of the crew first (agents-design D87). */
   phoneDay: boolean;
   /** Today's calendar events for the day line (agents-design D75), read from the connector and kept only in memory. */
   dayEvents: { day: string; events: DayEvent[] };

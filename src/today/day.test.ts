@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { Brief } from "../brief.ts";
 import type { Agent, Project, Task, Thread, WorkspaceData } from "../model.ts";
 import { placeTasks, moveTasksToDay } from "../workspace/tasks.ts";
-import { atlasLineOf, busySpans, crewStepsOf, freeSlots, nextUpOf, planOf, placeSteps, proposalStepsOf, takeSlot, todayDayOf } from "./day.ts";
+import { atlasLineOf, busySpans, crewStepsOf, freeSlots, nextUpOf, planOf, placeSteps, proposalStepsOf, ribbonLanes, takeSlot, todayDayOf } from "./day.ts";
 import type { TodayBrief } from "./derive.ts";
 
 const day = "2026-11-22";
@@ -113,4 +113,10 @@ test("Next on the phone: the starred one, the late ones, what the morning left o
   assert.deepEqual(at(9 * 60, 3), ["blood", "run", "shop"], "in the morning nothing is behind you yet");
   assert.deepEqual(at(15 * 60, 3, star), ["star", "blood", "run"], "the starred task leads once, without a second row");
   assert.deepEqual(at(15 * 60, 3, undefined, new Set(["blood"])), ["run", "shop", "star"], "a task a card already asks about isn't repeated");
+});
+
+test("marks on the phone's ribbon take a second lane when they'd touch, and share one only when both lanes are crowded", () => {
+  assert.deepEqual(ribbonLanes([450, 840, 870, 900, 930, 1080], 45), [0, 0, 1, 0, 1, 0], "half an hour apart, they alternate");
+  assert.deepEqual(ribbonLanes([600, 610, 620], 45), [0, 1, 0], "a third in a crowd goes back to the lane left longest ago");
+  assert.deepEqual(ribbonLanes([], 45), []);
 });

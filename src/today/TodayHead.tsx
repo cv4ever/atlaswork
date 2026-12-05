@@ -71,7 +71,7 @@ export function TodayHead() {
         </h1>
         <p><time dateTime={today}>{formatDate(new Date(now), { weekday: "long", month: "long", day: "numeric" })}</time><span aria-hidden="true"> · </span>{summary}</p>
       </div>
-      {/* A phone's Today shows the greeting and this short date on one line; the sentence's numbers head Next (D86). */}
+      {/* A phone's Today shows the greeting and this short date on one line; the sentence's numbers head Next (D87). */}
       <time className="today-hero-short" dateTime={today}>{formatDate(new Date(now), { weekday: "short", month: "short", day: "numeric" })}</time>
       <Tip label="Customize this page"><button className="icon-button widgets-button" aria-label="Customize this page" onClick={() => actions.setUi({ modal: "widgets" })}>
         <SlidersHorizontal size={18} />

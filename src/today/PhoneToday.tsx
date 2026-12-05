@@ -1,4 +1,4 @@
-// The phone's Today (agents-design D86, Carlos's pick O2 of 2026-12-05): the crew first. Under a one-line head, the day
+// The phone's Today (agents-design D87, Carlos's pick O2 of 2026-12-05): the crew first. Under a one-line head, the day
 // as a ribbon (the sun at now, buds for timed tasks, rings for timed steps), the crew's faces (a
 // ring and a count on whoever waits on you, a dot for news; a tap opens their chat), one card at a time for what they
 // bring today (a next step for your yes, a question a routine left, ideas, a brief), each a speech bubble whose tail
@@ -16,7 +16,7 @@ import { atlasId } from "../model.ts";
 import { TaskRows } from "../pageGrid/TaskRows.tsx";
 import { Tip } from "../Popups.tsx";
 import { skyAt } from "../sky.ts";
-import { atlasLineOf, clockOf, dayParts, lineShare, minuteNow, minuteOf, nextUpOf, placedAt } from "./day.ts";
+import { atlasLineOf, clockOf, dayParts, lineShare, minuteNow, minuteOf, nextUpOf, placedAt, ribbonLanes } from "./day.ts";
 import { MoonFace, SunFace } from "./TodayHead.tsx";
 import { useDaySteps } from "./steps.ts";
 import { FirstMorningRow } from "./Notices.tsx";
@@ -32,6 +32,8 @@ type Card = { key: string; label: string; custom: ReactElement } | {
 
 /** A sideways swipe of 56px or more moves the deck, as a domain's heading moves between domains (D59). */
 const swipeDistance = 56;
+/** Marks on the day ribbon closer than this many minutes would touch at a phone's width (14px of about 330px for 16 hours). */
+const laneGap = 45;
 
 /** The crew as faces, whoever waits on you first, then whoever has news; a tap opens that agent's chat. */
 function CrewFaces() {
@@ -76,7 +78,10 @@ function DayRibbon({ onStep }: { onStep: (key: string) => void }) {
   const share = lineShare(minute);
   const sky = skyAt(new Date(now), daypart);
   const timed = dayParts.flatMap((part) => shown.parts[part.part])
-    .flatMap((task) => { const at = minuteOf(placedAt(task, today)); return at === null ? [] : [{ task, at }]; });
+    .flatMap((task) => { const at = minuteOf(placedAt(task, today)); return at === null ? [] : [{ at, task }]; });
+  // Buds and rings in time order, each in a lane, so marks that would touch stack instead of overlapping.
+  const marks = [...timed, ...steps.flatMap((step) => step.minute === undefined ? [] : [{ at: step.minute, step }])].sort((a, b) => a.at - b.at);
+  const lanes = ribbonLanes(marks.map((mark) => mark.at), laneGap);
   // The sun rides an arc over the ribbon, highest at its middle (px from the top).
   const sunTop = 26 - 18 * 4 * share * (1 - share);
   return (
@@ -90,19 +95,18 @@ function DayRibbon({ onStep }: { onStep: (key: string) => void }) {
         style={{ "--at": share, top: sunTop } as CSSProperties}>
         {sky.state === "night" ? <MoonFace phase={sky.phase} south={sky.south} /> : <SunFace />}
       </svg>
-      {timed.map(({ task, at }) => (
-        <Tip key={task.id} label={`${clockOf(at)} ${task.title}`}>
-          <button className="phone-sky-bud" data-done={task.done || undefined} aria-label={`${clockOf(at)}: ${task.title}${task.done ? ", done" : ""}`}
-            style={{ "--at": lineShare(at), "--hue": domains.find((domain) => domain.name === task.domain)?.hue || "var(--accent)" } as CSSProperties}
-            onClick={() => actions.editTask(task)} />
+      {marks.map((mark, index) => "task" in mark ? (
+        <Tip key={mark.task.id} label={`${clockOf(mark.at)} ${mark.task.title}`}>
+          <button className="phone-sky-bud" data-done={mark.task.done || undefined} aria-label={`${clockOf(mark.at)}: ${mark.task.title}${mark.task.done ? ", done" : ""}`}
+            style={{ "--at": lineShare(mark.at), "--lane": lanes[index], "--hue": domains.find((domain) => domain.name === mark.task.domain)?.hue || "var(--accent)" } as CSSProperties}
+            onClick={() => actions.editTask(mark.task)} />
+        </Tip>
+      ) : (
+        <Tip key={mark.step.key} label={`${clockOf(mark.at)} ${mark.step.title}? ${mark.step.agent.name} asks`}>
+          <button className="phone-sky-step" aria-label={`${mark.step.agent.name} suggests ${mark.step.title} at ${clockOf(mark.at)}`}
+            style={{ "--at": lineShare(mark.at), "--lane": lanes[index] } as CSSProperties} onClick={() => onStep(`step-${mark.step.key}`)} />
         </Tip>
       ))}
-      {steps.flatMap((step) => step.minute === undefined ? [] : [
-        <Tip key={step.key} label={`${clockOf(step.minute)} ${step.title}? ${step.agent.name} asks`}>
-          <button className="phone-sky-step" aria-label={`${step.agent.name} suggests ${step.title} at ${clockOf(step.minute)}`}
-            style={{ "--at": lineShare(step.minute) } as CSSProperties} onClick={() => onStep(`step-${step.key}`)} />
-        </Tip>,
-      ])}
       <p className="phone-sky-hours" aria-hidden="true">
         {[7, 11, 15, 19, 23].filter((hour) => Math.abs(lineShare(hour * 60) - share) > 0.14).map((hour) => (
           <span key={hour} style={{ "--at": lineShare(hour * 60) } as CSSProperties}>{String(hour).padStart(2, "0")}</span>
@@ -133,7 +137,7 @@ function CrewDeck({ jump }: { jump: { key: string; n: number } | null }) {
   const [jumped, setJumped] = useState(0);
   const news = briefs.filter((entries) => !steps.some((step) => step.agent.id === entries[0].brief.agent.id));
   const cards: Card[] = [
-    // The first morning's question leads until it's answered or put off (agents-design D35, D86).
+    // The first morning's question leads until it's answered or put off (agents-design D35, D87).
     ...guide ? [{ key: "first-morning", label: "Getting started", custom: <FirstMorningRow card /> }] : [],
     ...steps.map((step): Card => ({
       key: `step-${step.key}`, agent: step.agent, label: step.label, title: step.title, why: step.why,

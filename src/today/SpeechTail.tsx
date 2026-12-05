@@ -1,4 +1,4 @@
-// The tail of a card on the phone's Today (agents-design D86, Carlos's pick of 2026-12-05): a notch in the card's top
+// The tail of a card on the phone's Today (agents-design D87, Carlos's pick of 2026-12-05): a notch in the card's top
 // edge pointing at its speaker's face in the crew row above, so the card speaks for that face instead of showing it
 // again. Rendered as a direct child of the card; it follows the face as the row scrolls or the window resizes.
 import { useLayoutEffect, useRef } from "react";

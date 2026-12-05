@@ -196,7 +196,7 @@
 .ahead-next-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .ahead-next > .quiet-button { justify-self: start; }
 
-/* The phone's Today (agents-design D86, PhoneToday.tsx): the crew first, the whole day one tap away. Larger screens
+/* The phone's Today (agents-design D87, PhoneToday.tsx): the crew first, the whole day one tap away. Larger screens
    never show it; on phones it replaces everything under the head until the whole day is open. */
 .phone-today, .phone-ask, .phone-back { display: none; }
 .phone-today { gap: 20px; margin-bottom: 20px; }
@@ -244,14 +244,14 @@
 .phone-next h2 { font: 600 var(--text-xl) / 1.2 var(--font-title); letter-spacing: -0.2px; }
 .phone-next-head span { color: var(--muted); font-size: var(--text-xs); }
 .phone-next-head b { color: var(--clay-ink); font-weight: 600; }
-/* The day as a ribbon (agents-design D86): the day line's sky, hill and arc in 60px across the width, 07:00 to 23:00. */
+/* The day as a ribbon (agents-design D87): the day line's sky, hill and arc in 60px across the width, 07:00 to 23:00. */
 .phone-sky { --inset: 14px; --sky-sun: var(--sun); position: relative; height: 60px; overflow: hidden; border-radius: var(--radius-card); background: var(--sidebar); }
 .phone-sky-land { position: absolute; inset: 0; width: 100%; height: 100%; }
 .phone-sky-past { position: absolute; inset: 0 auto 0 0; width: calc(var(--inset) + var(--now) * (100% - 2 * var(--inset))); background: var(--panel); opacity: 0.4; }
 .phone-sky :is(.phone-sky-sun, .phone-sky-bud, .phone-sky-step, .phone-sky-hours span) { position: absolute; left: calc(var(--inset) + var(--at) * (100% - 2 * var(--inset))); translate: -50% 0; }
 .phone-sky .phone-sky-sun { width: 20px; height: 20px; translate: -50% -50%; }
-/* A bud or a step: a 12px mark in a 24px target. */
-.phone-sky-bud, .phone-sky-step { top: 18px; display: grid; place-items: center; width: 24px; height: 24px; }
+/* A bud or a step: a 12px mark in a 24px target; one that would touch the mark before it rides 14px higher (`--lane`). */
+.phone-sky-bud, .phone-sky-step { top: calc(18px - var(--lane, 0) * 14px); display: grid; place-items: center; width: 24px; height: 24px; }
 .phone-sky-bud::before { content: ""; width: 14px; height: 14px; border: 2px solid var(--panel); border-radius: 50%; background: var(--hue); }
 .phone-sky-bud[data-done]::before { border-color: color-mix(in oklab, var(--sun) 70%, var(--panel)); }
 .phone-sky-step::before { content: ""; width: 12px; height: 12px; border: 1.5px dashed var(--accent-ink); border-radius: 50%; background: var(--panel); }
@@ -290,7 +290,7 @@
   .ahead-days > li:nth-child(n + 4):not(.ahead-next) { display: none; }
   .ahead-days > .ahead-next { grid-column: 1 / -1; min-height: 0; }
   /* The crew first; the day, Coming up, widgets and the shelf only once the whole day is open, and the first morning's
-     guide as the deck's first card rather than above it (agents-design D86). */
+     guide as the deck's first card rather than above it (agents-design D87). */
   .today-page:not([data-phone-day]) > :is(.first-morning, .today-day, .today-coming, .today-group-title, .page-grid, .today-closing) { display: none; }
   .today-page:not([data-phone-day]) > .phone-today { display: grid; }
   .today-page:not([data-phone-day]) > .phone-ask, .today-page[data-phone-day] > .phone-back { display: flex; }

@@ -134,7 +134,7 @@ adding a new one.
 Today is the day itself (agents-design D75, Carlos's pick of 2026-11-22): the day line, the tasks with no place yet and
 the parts of the day in the main column, the crew's rail beside them, then what's coming.
 
-Phones open on the crew instead (agents-design D86, Carlos's pick of 2026-12-05; `src/today/PhoneToday.tsx`): the
+Phones open on the crew instead (agents-design D87, Carlos's pick of 2026-12-05; `src/today/PhoneToday.tsx`): the
 head as one line (greeting, short date), the day as a 60px ribbon (`.phone-sky`: the day line's sky from 07:00 to 23:00
 across the width, the sun at now, buds for timed tasks, dashed rings for timed steps that bring their card forward),
 the crew's faces (`.phone-crew`: the attention ring and count on whoever waits on you, a dot for news, a tap
