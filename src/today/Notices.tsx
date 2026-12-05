@@ -59,7 +59,8 @@ export function PlanNotice() {
   );
 }
 
-export function FirstMorningRow() {
+/** The first morning's guide, or the row that brings it back after Later; `card` draws only the guide, as the phone deck's first card. */
+export function FirstMorningRow({ card = false }: { card?: boolean }) {
   const portraitSrc = usePortraitSrc();
   const { actions } = useApp();
   const firstMorning = useView((view) => view.firstMorning);
@@ -69,12 +70,12 @@ export function FirstMorningRow() {
   // returning to Today remounts the guide at its domain picker.
   const start = useUi((state) => state.firstMorningStart);
   if (firstMorning === "pending") return (
-    <FirstMorning data={data} name={name} start={start ?? undefined}
+    <FirstMorning data={data} name={name} start={start ?? undefined} card={card}
       onStart={(domain, starter) => { actions.setUi({ firstMorningStart: null }); actions.newProject(domain, starter); }}
       onPlant={() => actions.newDomain()}
       onLater={() => { actions.setUi({ firstMorningStart: null }); void actions.updateSession({ firstMorning: "later" }); }} />
   );
-  if (firstMorning === "later") return (
+  if (firstMorning === "later" && !card) return (
     <button className="today-link first-morning-later-row" onClick={() => void actions.updateSession({ firstMorning: "pending" })}>
       <img src={portraitSrc({ portrait: "atlas" })} alt="" /><span><small>Atlas</small><strong>Set up a domain together</strong></span><ChevronRight size={16} />
     </button>

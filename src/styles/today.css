@@ -210,9 +210,11 @@
 .phone-crew-count { position: absolute; top: -4px; right: -2px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px;
   border: 2px solid var(--panel); border-radius: var(--radius-pill); background: var(--attention); color: var(--on-attention); font-size: var(--text-2xs); font-weight: 700; }
 .phone-crew-face[data-news]::after { content: ""; position: absolute; top: 2px; right: 4px; width: 10px; height: 10px; border: 2px solid var(--panel); border-radius: 50%; background: var(--accent); }
-/* One card at a time; with more behind it, the next one's edge shows under it like a stack of letters. */
-.phone-deck { position: relative; padding-bottom: 6px; }
-.phone-deck[data-stack]::before { content: ""; position: absolute; inset: 12px 12px 0; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--sidebar); }
+/* One card at a time; with more behind it, the next one's edge shows under it like a stack of letters, and the arrows
+   with the count sit centred under the pile. */
+.phone-deck { display: grid; gap: 4px; }
+.phone-deck-pile { position: relative; padding-bottom: 6px; }
+.phone-deck-pile[data-stack]::before { content: ""; position: absolute; inset: 12px 12px 0; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--sidebar); }
 .phone-card { position: relative; overflow: clip; border: 1px solid var(--line-strong); border-radius: var(--radius-card); background: var(--panel); box-shadow: var(--shadow-raised); touch-action: pan-y; }
 .phone-deck[data-moved] .phone-card { animation: phone-card-in var(--motion-settle) var(--ease-settle); }
 @keyframes phone-card-in { from { opacity: 0; translate: 0 12px; } }
@@ -229,7 +231,13 @@
 .phone-card-actions > button { min-height: 44px; font-size: var(--text-md); }
 .phone-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 2px -8px 0; }
 .phone-card-foot > .quiet-button { gap: 6px; }
-.phone-deck-nav { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; color: var(--muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+/* Answers to pick from (the first morning's domains and ideas): pills that wrap, the emblem first. */
+.phone-card-picks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.phone-card-pick { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-pill);
+  background: var(--panel); color: var(--ink); font-size: var(--text-md); font-weight: 500; transition: border-color var(--motion-quick) ease-out, background var(--motion-quick) ease-out; }
+.phone-card-pick:active { border-color: var(--accent); background: var(--accent-soft); }
+.phone-card-pick[aria-pressed="true"] { border-color: var(--accent); }
+.phone-deck-nav { display: flex; align-items: center; justify-content: center; gap: 4px; color: var(--muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 /* Nothing waits: Atlas's line on what matters most, beside his face. */
 .phone-calm { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: var(--radius-card); background: color-mix(in oklab, var(--sage) 12%, var(--panel));
   color: var(--ink); font-size: var(--text-md); line-height: 1.45; }
@@ -268,8 +276,9 @@
   .ahead-days { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ahead-days > li:nth-child(n + 4):not(.ahead-next) { display: none; }
   .ahead-days > .ahead-next { grid-column: 1 / -1; min-height: 0; }
-  /* The crew first; the day, Coming up, widgets and the shelf only once the whole day is open (agents-design D86). */
-  .today-page:not([data-phone-day]) > :is(.today-day, .today-coming, .today-group-title, .page-grid, .today-closing) { display: none; }
+  /* The crew first; the day, Coming up, widgets and the shelf only once the whole day is open, and the first morning's
+     guide as the deck's first card rather than above it (agents-design D86). */
+  .today-page:not([data-phone-day]) > :is(.first-morning, .today-day, .today-coming, .today-group-title, .page-grid, .today-closing) { display: none; }
   .today-page:not([data-phone-day]) > .phone-today { display: grid; }
   .today-page:not([data-phone-day]) > .phone-ask, .today-page[data-phone-day] > .phone-back { display: flex; }
   @media (prefers-reduced-motion: reduce) { .phone-deck[data-moved] .phone-card { animation: none; } }

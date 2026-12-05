@@ -4,7 +4,7 @@
 // field that asks Atlas. The whole day (day line, tray, parts, Coming up, widgets) is one tap away. Larger screens
 // never show any of it (today.css).
 import { useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, ReactElement, ReactNode } from "react";
 import { ArrowUp, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, MessageCircle } from "lucide-react";
 import { needsYou } from "../agents.ts";
 import { useApp, useView } from "../appContext.ts";
@@ -16,11 +16,13 @@ import { TaskRows } from "../pageGrid/TaskRows.tsx";
 import { Tip } from "../Popups.tsx";
 import { atlasLineOf, clockOf, minuteNow, nextUpOf } from "./day.ts";
 import { useDaySteps } from "./steps.ts";
+import { FirstMorningRow } from "./Notices.tsx";
 import { OtherTime } from "./TodayCrew.tsx";
 
-/** One thing the crew brings today, as the deck shows it: who, where, what and the one action that answers it. */
-type Card = {
-  key: string; agent: Agent; hue?: string; label: string; title: string; why?: string; when?: string;
+/** One thing the crew brings today, as the deck shows it: who, where, what and the one action that answers it; or a
+ *  card that draws itself (`custom`: the first morning's guide). */
+type Card = { key: string; label: string; custom: ReactElement } | {
+  key: string; custom?: undefined; agent: Agent; hue?: string; label: string; title: string; why?: string; when?: string;
   main: ReactNode; more?: ReactNode; skip?: () => void; talk: string; talkLabel: string;
 };
 
@@ -67,6 +69,7 @@ function CrewDeck() {
   const today = useView((view) => view.today);
   const now = useView((view) => view.now);
   const atlas = useView((view) => view.data.agents.find((agent) => agent.id === atlasId));
+  const guide = useView((view) => view.firstMorning === "pending");
   const [index, setIndex] = useState(0);
   // The next card rises in only once you've moved the deck, never on load (DESIGN.md, motion).
   const [moved, setMoved] = useState(false);
@@ -74,6 +77,8 @@ function CrewDeck() {
   const hueOf = (agent: Agent) => roster.find((entry) => entry.agent.id === agent.id)?.hue;
   const news = briefs.filter((entries) => !steps.some((step) => step.agent.id === entries[0].brief.agent.id));
   const cards: Card[] = [
+    // The first morning's question leads until it's answered or put off (agents-design D35, D86).
+    ...guide ? [{ key: "first-morning", label: "Getting started", custom: <FirstMorningRow card /> }] : [],
     ...steps.map((step): Card => ({
       key: `step-${step.key}`, agent: step.agent, hue: step.hue, label: step.label, title: step.title, why: step.why,
       when: step.minute === undefined ? "Today" : clockOf(step.minute),
@@ -113,40 +118,44 @@ function CrewDeck() {
   const card = cards[at];
   const move = (by: number) => { setIndex((at + by + cards.length) % cards.length); setMoved(true); };
   return (
-    <section className="phone-deck" aria-roledescription="carousel" aria-label="Waiting on you" data-stack={cards.length > 1 || undefined} data-moved={moved || undefined}>
-      <article key={card.key} className="phone-card" style={{ "--hue": card.hue ?? "var(--accent)" } as CSSProperties}
-        aria-roledescription="slide" aria-label={`${at + 1} of ${cards.length}: ${card.agent.name}, ${card.title}`}
-        onPointerDown={(event) => { start.current = event.clientX; }}
-        onPointerUp={(event) => {
-          const moved = start.current === null ? 0 : event.clientX - start.current;
-          start.current = null;
-          if (cards.length > 1 && Math.abs(moved) >= swipeDistance) move(moved < 0 ? 1 : -1);
-        }}>
-        <header className="phone-card-band">
-          <img src={portraitSrc(card.agent)} alt="" />
-          <p><strong>{card.agent.name}</strong><span>{card.label}</span></p>
-          {card.when && <span className="phone-card-when"><Clock size={12} aria-hidden="true" />{card.when}</span>}
-        </header>
-        <div className="phone-card-body">
-          <h2>{card.title}</h2>
-          {card.why && <p>{card.why}</p>}
-          <div className="phone-card-actions">
-            {card.main}
-            {card.skip && <button className="secondary-button" onClick={card.skip}>Not now</button>}
-          </div>
-          <div className="phone-card-foot">
-            <button className="quiet-button" onClick={() => actions.chatWith(card.talk)}><MessageCircle size={16} />{card.talkLabel}</button>
-            {card.more}
-            {cards.length > 1 && (
-              <span className="phone-deck-nav">
-                <Tip label="Previous"><button className="icon-button" aria-label="Previous" onClick={() => move(-1)}><ChevronLeft size={16} /></button></Tip>
-                <span>{at + 1} of {cards.length}</span>
-                <Tip label="Next"><button className="icon-button" aria-label="Next" onClick={() => move(1)}><ChevronRight size={16} /></button></Tip>
-              </span>
-            )}
-          </div>
+    <section className="phone-deck" aria-roledescription="carousel" aria-label="Waiting on you" data-moved={moved || undefined}>
+      <div className="phone-deck-pile" data-stack={cards.length > 1 || undefined}>
+        <article key={card.key} className="phone-card" style={{ "--hue": (!card.custom && card.hue) || "var(--accent)" } as CSSProperties}
+          aria-roledescription="slide" aria-label={`${at + 1} of ${cards.length}: ${card.custom ? card.label : `${card.agent.name}, ${card.title}`}`}
+          onPointerDown={(event) => { start.current = event.clientX; }}
+          onPointerUp={(event) => {
+            const moved = start.current === null ? 0 : event.clientX - start.current;
+            start.current = null;
+            if (cards.length > 1 && Math.abs(moved) >= swipeDistance) move(moved < 0 ? 1 : -1);
+          }}>
+          {card.custom ? card.custom : <>
+            <header className="phone-card-band">
+              <img src={portraitSrc(card.agent)} alt="" />
+              <p><strong>{card.agent.name}</strong><span>{card.label}</span></p>
+              {card.when && <span className="phone-card-when"><Clock size={12} aria-hidden="true" />{card.when}</span>}
+            </header>
+            <div className="phone-card-body">
+              <h2>{card.title}</h2>
+              {card.why && <p>{card.why}</p>}
+              <div className="phone-card-actions">
+                {card.main}
+                {card.skip && <button className="secondary-button" onClick={card.skip}>Not now</button>}
+              </div>
+              <div className="phone-card-foot">
+                <button className="quiet-button" onClick={() => actions.chatWith(card.talk)}><MessageCircle size={16} />{card.talkLabel}</button>
+                {card.more}
+              </div>
+            </div>
+          </>}
+        </article>
+      </div>
+      {cards.length > 1 && (
+        <div className="phone-deck-nav">
+          <Tip label="Previous"><button className="icon-button" aria-label="Previous" onClick={() => move(-1)}><ChevronLeft size={16} /></button></Tip>
+          <span>{at + 1} of {cards.length}</span>
+          <Tip label="Next"><button className="icon-button" aria-label="Next" onClick={() => move(1)}><ChevronRight size={16} /></button></Tip>
         </div>
-      </article>
+      )}
     </section>
   );
 }

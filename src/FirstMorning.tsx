@@ -2,6 +2,8 @@
 // (D62) or a project of your own; either opens the project dialog filled in, as the domain page's ideas do, and Start
 // builds it there. Atlas guides the domain picker; inside a domain its own agent speaks. Returning to Today starts again
 // at the domain picker. Templates and the workspace edit live in starterProjects.ts. Later folds the guide into a reminder.
+// On a phone's Today it is the first card of the crew's deck instead (`card`, agents-design D86): the same steps as
+// answer pills under the agent's band, so the question and its answers fit one screen.
 import { useState } from "react";
 import type { CSSProperties, MouseEvent } from "react";
 import { ArrowLeft, Check, Plus } from "lucide-react";
@@ -37,10 +39,12 @@ function tilt(event: MouseEvent<HTMLElement>) {
  */
 const telling: Widget[] = ["checklist", "tracker", "habit", "goal", "milestones"];
 
-export default function FirstMorning({ data, name, start, onStart, onPlant, onLater }: {
+export default function FirstMorning({ data, name, start, card = false, onStart, onPlant, onLater }: {
   data: WorkspaceData; name: string;
   /** A domain to open on, its ideas showing (Ready's "Start … first project"); otherwise the domain picker. */
   start?: string;
+  /** Drawn as a card of the phone's deck (PhoneToday.tsx): band, question, answer pills, no typing. */
+  card?: boolean;
   /** Opens the project dialog in `domain`, filled in from `starter` when an idea was picked. */
   onStart: (domain: string, starter?: StarterProject) => void;
   /** Opens the domain dialog (D51: it plants the domain with an agent of its own). */
@@ -70,6 +74,38 @@ export default function FirstMorning({ data, name, start, onStart, onPlant, onLa
       ? [`${domain.emoji} ${domain.name}.`, "Pick one and I'll fill in its page and first steps, or start one of your own."]
       : [`Hi${who ? ` ${who}` : ""}, I'm ${speaker.name}.`, `I look after ${domain.name}. Pick one and I'll fill in its page and first steps, or start one of your own.`];
   const typed = useTyped(line[1]);
+  const plant = () => { setPlanting(domains.map((item) => item.name)); onPlant(); };
+
+  if (card) return (
+    <>
+      <header className="phone-card-band">
+        <img src={portraitSrc(speaker)} alt="" />
+        <p><strong>{speaker.name}</strong><span>{domain ? `${domain.name}, a first project` : "Getting started"}</span></p>
+      </header>
+      <div className="phone-card-body">
+        <h2>{line[0]}</h2>
+        <p>{domain ? "Pick one and I'll fill in its page and first steps." : "Pick a domain and its agent sets up a first project with you, in two minutes."}</p>
+        <div className="phone-card-picks">
+          {!domain ? <>
+            {domains.map((item) => (
+              <button key={item.name} type="button" className="phone-card-pick" aria-pressed={hasProject(item)} onClick={() => go(item)}>
+                <Emblem emoji={item.emoji} />{item.name}</button>
+            ))}
+            <button type="button" className="phone-card-pick" onClick={plant}><Plus size={14} />New domain</button>
+          </> : <>
+            {ideasFor(data, domain.name).map((starter) => (
+              <button key={starter.title} type="button" className="phone-card-pick" onClick={() => onStart(domain.name, starter)}>{starter.title}</button>
+            ))}
+            <button type="button" className="phone-card-pick" onClick={() => onStart(domain.name)}><Plus size={14} />Something else</button>
+          </>}
+        </div>
+        <div className="phone-card-foot">
+          {domain && <button type="button" className="quiet-button" onClick={() => go(null)}><ArrowLeft size={16} />Other domains</button>}
+          <button type="button" className="quiet-button" onClick={onLater}>Later</button>
+        </div>
+      </div>
+    </>
+  );
 
   return (
     <section className="first-morning" aria-label={`First morning with ${speaker.name}`} onMouseMove={tilt}>
@@ -91,7 +127,7 @@ export default function FirstMorning({ data, name, start, onStart, onPlant, onLa
             </button>
           ))}
           <button type="button" className="area-pick area-own" style={{ "--i": domains.length } as CSSProperties}
-            onClick={() => { setPlanting(domains.map((item) => item.name)); onPlant(); }}>
+            onClick={plant}>
             <span className="area-pick-emoji" aria-hidden="true"><Plus size={18} /></span>
             <strong>New domain</strong><small>{common.length ? `${common.join(", ")}, or one of your own` : "Another part of your life"}</small>
           </button>
