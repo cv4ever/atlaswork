@@ -265,7 +265,12 @@ export async function checkChats(browser, origin) {
     await tab.evaluate(() => [...document.querySelectorAll(".model-picker:popover-open .model-vendors button")].find((button) => button.textContent === "OpenAI").click());
     await until(() => [...document.querySelectorAll(".model-picker:popover-open .model-row")].some((row) => row.textContent.includes("GPT Echo")));
     await tab.evaluate(() => [...document.querySelectorAll(".model-picker:popover-open .model-row")].find((row) => row.textContent.includes("GPT Echo")).click());
-    await tab.evaluate(() => [...document.querySelectorAll(".model-picker:popover-open .thinking-track label")].find((label) => label.textContent === "Fast").click());
+    // Thinking's half opens Thinking alone, not the model picker.
+    await until(() => /GPT Echo/.test(document.querySelector(".chats-page .model-line-model").textContent));
+    await click(".chats-page .model-line > button:not(.model-line-model)");
+    await until(() => !!document.querySelector(".model-picker-thinking:popover-open .thinking-track"));
+    assert.ok(await tab.evaluate(() => !document.querySelector(".model-picker:popover-open .model-row")), "Thinking opens without the models");
+    await tab.evaluate(() => [...document.querySelectorAll(".model-picker-thinking:popover-open .thinking-track label")].find((label) => label.textContent === "Fast").click());
     const line = () => [...document.querySelectorAll(".chats-page .model-line > button")].map((button) => button.textContent).join(" · ");
     await until(`() => /GPT Echo.*Fast/.test((${line})())`);
     await tab.press("Escape");

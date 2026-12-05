@@ -1,7 +1,7 @@
 // The message box's model line (agents-design D82): "Atlas on Claude Sonnet 4.5 · Balanced", in words above what you
-// type. Either half opens one picker: the provider's models under their vendors' marks, with search and price classes,
-// and Thinking as a growing plant. A pick changes this chat only; "Make it … usual" saves it as the agent's own (D44).
-// Where the provider allows no choice, the line says what answers and the picker says why.
+// type. The model's half opens the model picker: the provider's models under their vendors' marks, with search and price
+// classes. The Thinking half opens Thinking alone, as a growing plant. A pick changes this chat only; "Make it … usual"
+// saves it as the agent's own (D44). Where the provider allows no choice, the line says what answers and the picker says why.
 import { useId, useMemo, useState } from "react";
 import type { CSSProperties, KeyboardEvent, ReactNode, ToggleEvent } from "react";
 import { Check, ChevronDown, Search } from "lucide-react";
@@ -41,6 +41,7 @@ export function ModelLine({ agent, thread, engine, disabled, recentOf, onChoose,
 }) {
   const state = useModelState(engine);
   const popover = useId();
+  const thinkingPopover = useId();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<Vendor | null>(null);
@@ -97,7 +98,20 @@ export function ModelLine({ agent, thread, engine, disabled, recentOf, onChoose,
     to.focus();
   };
 
-  const trigger = (label: string, extra?: string) => ({ type: "button" as const, popoverTarget: popover, disabled, "aria-label": `${label}${extra ? `: ${extra}` : ""}. Change for this chat` });
+  const trigger = (label: string, extra?: string, target = popover) => ({ type: "button" as const, popoverTarget: target, disabled, "aria-label": `${label}${extra ? `: ${extra}` : ""}. Change for this chat` });
+  const foot = (
+    <p className="model-picker-foot">
+      {chosen ? <>
+        <span>Only this chat</span>
+        <button type="button" className="text-button" onClick={() => onChoose({ model: agent.model ?? null, effort: agent.effort ?? null })}>Use {who}'s usual</button>
+        <button type="button" className="text-button" onClick={onKeep}>Make it {who}'s usual</button>
+      </> : <span>A change here is for this chat only.</span>}
+    </p>
+  );
+  const thinking = menu && <Thinking menuLabel={menu.label} effort={menu.efforts ? on!.effort ?? null : undefined} account={menu.efforts?.current ?? null}
+    onChoose={(effort) => onChoose({ effort })} />;
+  // Thinking has its own half of the line where the provider takes it; elsewhere the model picker shows it off, with why.
+  const ownThinking = !!menu && on!.effort !== undefined;
   const line = state.status === "loading" ? <span className="model-line-note" role="status">{who} · finding the model…</span>
     : state.status === "error" ? <button {...trigger(`${who}'s model is unavailable`)}>{who}'s model is unavailable</button>
     : !menu ? <button {...trigger(`${who} answers on Atlaswork's model`)}><img className="vendor-mark" src="/icon.svg" alt="" />Atlaswork</button>
@@ -108,7 +122,7 @@ export function ModelLine({ agent, thread, engine, disabled, recentOf, onChoose,
       {on!.effort !== undefined && <>
         <span className="model-line-sep" aria-hidden="true">·</span>
         <Tip label={`Thinking: ${on!.effort ? effortLabels[on!.effort] : "the account's setting"}`}>
-          <button {...trigger(`Thinking ${on!.effort ? effortLabels[on!.effort] : "as the account sets it"}`)}>
+          <button {...trigger(`Thinking ${on!.effort ? effortLabels[on!.effort] : "as the account sets it"}`, undefined, thinkingPopover)}>
             <ThinkingGlyph effort={on!.effort} /><span className="model-line-word">{on!.effort ? effortLabels[on!.effort] : "Default"}</span>
           </button>
         </Tip>
@@ -161,17 +175,14 @@ export function ModelLine({ agent, thread, engine, disabled, recentOf, onChoose,
             {typed && <ModelRow name={`Use “${typed}”`} hint="A model id this list doesn't show" vendor={vendorOf(typed)} selected={false} onPick={() => pick(typed)} />}
             {catalogue && !rows.length && !typed && <p className="model-picker-note">No model matches.</p>}
           </div>
-          <Thinking menuLabel={menu.label} effort={menu.efforts ? on!.effort ?? null : undefined} account={menu.efforts?.current ?? null}
-            onChoose={(effort) => onChoose({ effort })} />
-          <p className="model-picker-foot">
-            {chosen ? <>
-              <span>Only this chat</span>
-              <button type="button" className="text-button" onClick={() => onChoose({ model: agent.model ?? null, effort: agent.effort ?? null })}>Use {who}'s usual</button>
-              <button type="button" className="text-button" onClick={onKeep}>Make it {who}'s usual</button>
-            </> : <span>A change here is for this chat only.</span>}
-          </p>
+          {!ownThinking && thinking}
+          {foot}
         </>}
       </div>
+      {ownThinking && <div id={thinkingPopover} popover="auto" className="model-picker model-picker-thinking" aria-label={`${who}'s thinking in this chat`}>
+        {thinking}
+        {foot}
+      </div>}
     </div>
   );
 }
