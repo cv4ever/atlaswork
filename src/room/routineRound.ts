@@ -1,11 +1,15 @@
 // A round of routines (D68): each one that's due (or the one asked for), admitted by the Workbench's claim, run through
-// the agents' engine, its reply posted in the owner's chat and how it went recorded. One round at a time.
+// the agents' engine, its reply posted in the owner's chat and how it went recorded. One round at a time. Signed in, a
+// routine may propose commands on the computers its runner works on (D86 slice 4); once posted, each one a full-write
+// runner's landing left for its computer's allow list asks the account for its job.
 import type { RoutineResult } from "../model.ts";
 import { runRoutine } from "../routineRun.ts";
 import type { Spent } from "../routineRun.ts";
 import * as routines from "../routines.ts";
 import type { PlacedRoutine } from "../routines.ts";
+import { triedRuns } from "../running.ts";
 import type { RoomCore } from "./core.ts";
+import { threadOf } from "./core.ts";
 import type { RoutineRun } from "./types.ts";
 import { withStep } from "./types.ts";
 
@@ -33,11 +37,14 @@ async function runOne(core: RoomCore, placed: PlacedRoutine, now: Date, onlyId: 
     counts.ran++;
     threadId = routines.threadFor(current(), admitted.owner);
     if (activity().thinking[threadId]) return;
+    // The computers it may run commands on: those with commands on, kept to the one its runner works on (D86).
+    const runs = agent.worksOn === "none" ? [] : (await core.commands?.runs().catch(() => []) ?? [])
+      .filter(({ id }) => !agent.worksOn || id === agent.worksOn);
     const verdict = await runRoutine({ admitted, workspace: current, since, now, today: now.toLocaleDateString("en-CA"), manual: !!onlyId,
       ask: (request) => {
         if (!working) core.replying(threadId, agent);
         working = true;
-        return engine.reply({ ...request, person: core.person(),
+        return engine.reply({ ...request, ...runs.length && { runs }, person: core.person(),
           onProgress: (text, tool) => publish({ progress: { ...activity().progress, [threadId]: withStep(activity().progress[threadId], { text, tool }) } }) });
       } });
     if (verdict.outcome === "failed") counts.failed.push(`${name}: ${verdict.reason}`);
@@ -45,7 +52,10 @@ async function runOne(core: RoomCore, placed: PlacedRoutine, now: Date, onlyId: 
       counts.posted++;
       const stamp = { role: "agent" as const, agentId: agent.id, at: new Date().toISOString(),
         routine: { id: routine.id, kind: routine.kind, due: due.toISOString(), request: verdict.request } };
-      core.postLanded(threadId, stamp, verdict.landed, verdict.usage);
+      await core.postLanded(threadId, stamp, verdict.landed, verdict.usage);
+      const mine = (message: { routine?: { id: string; due: string } }) => message.routine?.id === routine.id && message.routine.due === stamp.routine.due;
+      for (const message of core.commands ? triedRuns(threadOf(current(), threadId), mine) : [])
+        await core.commands!.tryRun({ thread: threadId, message: message.id, proposal: message.proposal.id, tried: true }).catch(() => undefined);
     }
     result(verdict.outcome, verdict.outcome === "failed" ? verdict.reason : undefined, verdict.spent);
   } catch (cause) {

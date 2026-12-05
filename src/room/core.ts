@@ -11,6 +11,7 @@ import { here } from "../place.ts";
 import * as workspace from "../workspace.ts";
 import type { Change } from "../workspace.ts";
 import type { Workbench } from "../workbench.ts";
+import type { RunAsk } from "../running.ts";
 import type { Activity } from "./types.ts";
 import { withStep } from "./types.ts";
 
@@ -33,7 +34,7 @@ export type RoomCore = {
    * Posts what landed under one stamp; the reply's usage goes on its first message. A new agent draft replaces earlier
    * ones (D57). A reply takes its agent off the `awaiting` of the message it answers, in the same write.
    */
-  postLanded(id: string, stamp: Stamp, landed: Landed, usage?: Usage): void;
+  postLanded(id: string, stamp: Stamp, landed: Landed, usage?: Usage): Promise<void>;
   /** Shows `agent` replying in `threadId`, with no step said yet. */
   replying(threadId: string, agent: Agent): void;
   /** Nobody is replying in `threadId` any more. */
@@ -46,9 +47,20 @@ export type RoomCore = {
   place(): { domain: string; projectId: string; context: string };
   /** Connections this build offers (agents-design D83), which a chat reply passes on so an agent may ask for one. */
   offers?: AgentRequest["offers"];
+  /** Commands in routines (D86 slice 4), signed in only. */
+  commands?: RoutineCommands;
 };
 
-export function createRoomCore(workbench: Workbench, engine: RoomEngine, offers?: AgentRequest["offers"]): RoomCore {
+/**
+ * What a routine needs for commands (D86 slice 4): the account's computers with commands on, which its request offers
+ * `run_command` on, and the ask for a landed command's job, for that computer's allow list.
+ */
+export type RoutineCommands = {
+  runs(): Promise<{ id: string; name: string }[]>;
+  tryRun(ask: RunAsk): Promise<unknown>;
+};
+
+export function createRoomCore(workbench: Workbench, engine: RoomEngine, offers?: AgentRequest["offers"], commands?: RoutineCommands): RoomCore {
   let activity: Activity = { thinking: {}, errors: {}, progress: {}, proposalErrors: {}, jobs: [] };
   const listeners = new Set<() => void>();
   const current = () => workbench.getSnapshot().data!;
@@ -71,9 +83,7 @@ export function createRoomCore(workbench: Workbench, engine: RoomEngine, offers?
       return () => { listeners.delete(listener); };
     },
     post,
-    postLanded(id, stamp, { messages, change }, usage) {
-      post(id, (thread) => postedThread(thread, stamp, messages, usage), change);
-    },
+    postLanded: (id, stamp, { messages, change }, usage) => post(id, (thread) => postedThread(thread, stamp, messages, usage), change),
     replying(threadId, agent) {
       publish({ thinking: { ...activity.thinking, [threadId]: agent }, progress: { ...activity.progress, [threadId]: undefined } });
     },
@@ -95,5 +105,6 @@ export function createRoomCore(workbench: Workbench, engine: RoomEngine, offers?
       return { domain, projectId, context: `${domain}|${projectId}` };
     },
     offers,
+    commands,
   };
 }

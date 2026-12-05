@@ -15,8 +15,11 @@ export type SearchIndex = { files: number; texts: number; reading: boolean; at?:
  */
 export type DesktopSearch = { on: boolean; folders: SearchFolder[]; offered: SearchFolder[]; tidy: boolean; documents: boolean;
   index?: SearchIndex | null };
-/** This computer's commands (D86): whether agents may run them here, and the ones that run without your Run. */
-export type DesktopCommands = { on: boolean; allow: string[] };
+/**
+ * This computer's commands (D86): whether agents may run them here, the ones that run without your Run, and the
+ * devices trusted to approve them, each with its code (absent from an app before slice 3).
+ */
+export type DesktopCommands = { on: boolean; allow: string[]; approvers?: { id: string; name: string; code: string }[] };
 /** `windowKey` is a secret this start of the app gives only its own window (D78), to mark a request asked here. */
 export type DesktopInfo = { version: string; deviceName: string; computer: DesktopComputer | null; search: DesktopSearch; windowKey: string;
   /** Absent from an app before D86. */
@@ -43,6 +46,10 @@ export const desktop = invoke ? {
   setCommands: (on: boolean) => invoke<DesktopCommands>("set_commands", { on }),
   /** Replaces the allow list; the app refuses an entry that chains commands, and says why. */
   setAllow: (allow: string[]) => invoke<DesktopCommands>("set_allow", { allow }),
+  /** Trusts a device to approve commands here once the person confirms in the app's own dialog, which shows its code. */
+  trustApprover: (approver: { id: string; name: string; key: string }) => invoke<DesktopCommands>("trust_approver", approver),
+  /** Stops trusting one, once the person confirms in the app's own dialog. */
+  untrustApprover: (id: string) => invoke<DesktopCommands>("untrust_approver", { id }),
   /** Adds one of the offered folders, by its path, or else one picked in Windows' own picker; null when cancelled. */
   addSearchFolder: (path?: string) => invoke<DesktopSearch | null>("add_search_folder", { path: path ?? null }),
   removeSearchFolder: (path: string) => invoke<DesktopSearch>("remove_search_folder", { path }),

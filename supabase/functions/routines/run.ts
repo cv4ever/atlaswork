@@ -10,9 +10,12 @@ import { runRoutine } from "../../../src/routineRun.ts";
 import type { Spent } from "../../../src/routineRun.ts";
 import { lastRunOf, readinessOf, recordRun, routinesOf, runnerOf, threadFor } from "../../../src/routines.ts";
 import type { PlacedRoutine } from "../../../src/routines.ts";
+import { triedRuns } from "../../../src/running.ts";
+import type { RunAsk } from "../../../src/running.ts";
 import { saveThread } from "../../../src/workspace.ts";
 import type { Changes, RoutineClaim } from "../../../src/workspace.ts";
 import type { Snapshot } from "../agent/logic.ts";
+import { withRuns } from "../agent/shell.ts";
 import type { WarningKind } from "../agent/warnings.ts";
 
 /** The model's answer to one snapshot, as the agent loop gives it: words, an unchecked draft, the scams it met (D79) and tokens. */
@@ -22,6 +25,10 @@ export type Io = {
   answer(snapshot: Snapshot): Promise<Answer>;
   /** Saves a changeset made from `before`: only the chat messages it adds or changes (agents-design D76). */
   save(changes: Changes, before: WorkspaceData): Promise<void>;
+  /** The account's computers with commands on, which a routine may propose commands on (D86 slice 4). */
+  runs?(): Promise<{ id: string; name: string }[]>;
+  /** Queues a posted command's job for its computer's allow list (D86 slice 4); throws why it couldn't. */
+  tryRun?(ask: RunAsk, agentId: string): Promise<void>;
 };
 /** What one run posted, for its push notification (D55): who, which routine, where and the first message's words. */
 export type Post = { agent: string; kind: RoutineKind; threadId: string; text: string };
@@ -86,10 +93,12 @@ export async function runDue(start: WorkspaceData, now: Date, timeZone: string, 
       name = runner.name;
       outcome.ran++;
       ran = due;
+      // The computers it may run commands on: those with commands on, kept to the one its runner works on (D86).
+      const runs = runner.worksOn === "none" || !io.runs ? [] : (await io.runs()).filter(({ id }) => !runner.worksOn || id === runner.worksOn);
       const verdict = await runRoutine({ admitted: { ...current, runner, due: new Date(due) }, workspace: () => data, since, now, today,
         ask: async (request) => {
-          const asked = { ...request, person };
-          const said = await io.answer(snapshotOf(asked, today));
+          const asked = { ...request, ...runs.length && { runs }, person };
+          const said = await io.answer(withRuns(snapshotOf(asked, today), runs.map(({ name }) => name), true));
           return { text: said.text, ...draftsOf(asked, [said.draft, said.shown]), ...said.warnings?.length && { warnings: said.warnings }, ...said.usage && { usage: said.usage } };
         } });
       spent = verdict.spent;
@@ -110,6 +119,11 @@ export async function runDue(start: WorkspaceData, now: Date, timeZone: string, 
       await io.save({ ...landed.change.changes, ...posted.changes, ...recorded.changes }, data);
       data = recorded.data;
       outcome.posts.push({ agent: runner.name, kind: current.routine.kind, threadId, text: landed.messages[0]?.text ?? "" });
+      // A full-write runner's command goes to its computer for the allow list; why one can't lands on its card.
+      const mine = (message: ChatMessage) => message.routine?.id === current.routine.id && message.routine.due === due;
+      for (const message of io.tryRun ? triedRuns(threadOf(data, threadId), mine) : [])
+        await io.tryRun!({ thread: threadId, message: message.id, proposal: message.proposal.id, tried: true }, runner.id)
+          .catch((cause) => outcome.failed.push(`${name}: ${cause instanceof Error ? cause.message : "a command wasn't queued."}`));
     } catch (cause) {
       const reason = cause instanceof Error ? cause.message : "couldn't run it.";
       outcome.failed.push(`${name}: ${reason}`);

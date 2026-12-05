@@ -42,9 +42,9 @@ test("a propose-only agent's command waits for Run; a full-write agent's goes to
   assert.equal(proactive.proposal?.status, "pending", "it never lands as applied: nothing ran yet");
   assert.equal(proactive.proposal?.run?.trying, true);
   assert.match(proactive.text ?? "", /if it's on that computer's allow list/);
-  assert.deepEqual(triedRuns(proactive.data.threads.at(-1)!, "m1").map((message) => message.id), ["a1"]);
-  assert.deepEqual(triedRuns(proactive.data.threads.at(-1)!, "m1", proactive.data.threads.at(-1)!.messages), [], "not one an earlier landing queued");
-  assert.deepEqual(triedRuns(asking.data.threads.at(-1)!, "m1"), [], "nor a propose-only agent's");
+  assert.deepEqual(triedRuns(proactive.data.threads.at(-1)!, (message) => message.replyTo === "m1").map((message) => message.id), ["a1"]);
+  assert.deepEqual(triedRuns(proactive.data.threads.at(-1)!, (message) => message.replyTo === "m1", proactive.data.threads.at(-1)!.messages), [], "not one an earlier landing queued");
+  assert.deepEqual(triedRuns(asking.data.threads.at(-1)!, (message) => message.replyTo === "m1"), [], "nor a propose-only agent's");
 });
 
 test("off the allow list it waits for Run, which approves it from any device and asks the computer again, approved (D86)", () => {
@@ -106,4 +106,41 @@ test("what a command printed goes to its agent once, cut to fit a request, the s
   assert.equal(unreadRun({ ...thread, messages: [...thread.messages, { id: "r", role: "user", text: "…", reads: proposal!.id }] }, at.message), undefined,
     "nor when a message already hands it over");
   assert.equal(unreadRun(asked.thread, at.message), undefined, "nor before it ran");
+});
+
+test("the card offers Always allow only for one plain command the list doesn't already let run (D86)", async () => {
+  const { onAllowList, chains } = await import("./running.ts");
+  assert.ok(onAllowList("git  status --short", ["git status"]), "an entry and more words");
+  assert.ok(!onAllowList("git statusx", ["git status"]), "not a longer word");
+  assert.ok(!onAllowList("git status; rm x", ["git status"]), "never a chain");
+  assert.ok(!onAllowList("pnpm test", []));
+  assert.deepEqual(["pnpm test", "Get-Process | Stop-Process", "echo $(whoami)", "type a > b"].map(chains), [false, true, true, true]);
+});
+
+test("a routine's command asks for its job unapproved, and only while it still waits on the allow list (D86 slice 4)", async () => {
+  const { tryRun } = await import("./running.ts");
+  const { data, proposal } = chat("full");
+  const ask = { ...at, proposal: proposal!.id, tried: true as const };
+  assert.deepEqual(tryRun(data, ask), { agentId: "keeper", computer: office,
+    job: { proposal: proposal!.id, command: "git status", folder: "C:\\dev\\app", approved: false } });
+  const off = ran(data, at, { proposal: proposal!.id, command: "git status", approved: false }, { unlisted: true })!;
+  assert.throws(() => tryRun(withThread(data, off), ask), /doesn't wait on an allow list/, "off the list it waits for Run");
+  assert.throws(() => tryRun(chat("propose").data, { ...ask, proposal: chat("propose").proposal!.id }), /doesn't wait on an allow list|no longer/,
+    "a propose-only agent's waits for Run");
+  assert.throws(() => tryRun(data, { ...ask, proposal: "other" }), /no longer in the conversation/);
+});
+
+test("Run from a device that approves carries its signature to the computer (D86 slice 3)", () => {
+  const { data, proposal } = chat("propose");
+  const signed = { credential: "cred-0123456789abcdef", authenticator: "AAAA", client: "eyJ0", signature: "MEUC" };
+  assert.deepEqual(askRun(data, { ...at, proposal: proposal!.id, signed }, now).job.signed, signed);
+  assert.equal(askRun(data, { ...at, proposal: proposal!.id }, now).job.signed, undefined);
+});
+
+test("a device and its computer show one code for a key, and sign one text for an order (D86 slice 3)", async () => {
+  const { approvalCode, approvalText } = await import("./running.ts");
+  // The same vectors as approve.rs's tests: the page and the app must agree byte for byte.
+  assert.equal(await approvalCode("MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE"), "6662 3851");
+  assert.equal(approvalText("c1", { proposal: "p1", command: "hostname" }), "atlaswork run\nc1\np1\n\nhostname");
+  assert.equal(approvalText("c1", { proposal: "p1", command: "pnpm test", folder: "C:\\dev" }), "atlaswork run\nc1\np1\nC:\\dev\npnpm test");
 });

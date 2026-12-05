@@ -69,3 +69,19 @@ Deno.test("a chat kept on one computer tells the agent which, so it doesn't ask 
   assert.match(systemPrompt(kept), /In this chat you work on Laptop/);
   assert.doesNotMatch(systemPrompt(withRuns(parseSnapshot(JSON.stringify(snapshot))!, ["Laptop", "Test PC"])), /In this chat you work on/);
 });
+
+Deno.test("a run ask may say it's a routine's tried command, and nothing else (D86 slice 4)", () => {
+  const at = { thread: "agent:atlas", message: "m1", proposal: "p1" };
+  assert.deepEqual(runAskIn(JSON.stringify({ run: { ...at, tried: true } })), { ...at, tried: true });
+  assert.equal(runAskIn(JSON.stringify({ run: { ...at, tried: "yes" } })), null);
+});
+
+Deno.test("a signed Run carries its signature into the job, and a malformed one is refused (D86 slice 3)", () => {
+  const at = { thread: "agent:atlas", message: "m1", proposal: "p1" };
+  const signed = { credential: "cred-0123456789abcdef", authenticator: "AAAA", client: "eyJ0", signature: "MEUC" };
+  assert.deepEqual(runAskIn(JSON.stringify({ run: { ...at, signed } })), { ...at, signed });
+  assert.equal(runAskIn(JSON.stringify({ run: { ...at, signed: { ...signed, client: "not base64url!" } } })), null);
+  const job = { proposal: "p1", command: "hostname", approved: true, signed };
+  assert.deepEqual(runJobOf(JSON.stringify(job)), job);
+  assert.equal(runJobOf(JSON.stringify({ ...job, signed: { credential: "x" } })), null);
+});

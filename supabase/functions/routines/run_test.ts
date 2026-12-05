@@ -82,3 +82,34 @@ Deno.test("a refused reply is reported by the runner's name and saves only its f
   assert.deepEqual(saved.map((changes) => [Object.keys(changes), changes.runs?.map((run) => [run.outcome, run.reason])]),
     [[["runs"], [["failed", "Live agents need Pro."]]]]);
 });
+
+Deno.test("a routine may propose a command on a computer with commands on; a full-write runner's goes for the allow list (D86 slice 4)", async () => {
+  const office = { id: "5d2f1c3a-0b1e-4c2d-9e8f-7a6b5c4d3e2f", name: "Office PC" };
+  const checkDisk: Answer = { text: "Checking the disk.", draft: { command: "run_command", args: { computer: "Office PC", command: "Get-Volume", why: "Free space" } } };
+  const run = async (writeMode: "full" | "propose", worksOn?: string) => {
+    const { io, saved } = account(checkDisk);
+    const offered: string[][] = [];
+    const tried: string[] = [];
+    const answer = io.answer;
+    io.answer = (snapshot) => {
+      offered.push(snapshot.commands.find((command) => command.name === "run_command")?.args.computer?.oneOf ?? []);
+      return answer(snapshot);
+    };
+    io.runs = async () => [office];
+    io.tryRun = async (ask) => { tried.push(ask.message); };
+    const data = workspace();
+    const outcome = await runDue({ ...data, agents: data.agents.map((agent) => agent.id === atlasId ? { ...agent, writeMode, ...worksOn && { worksOn } } : agent) },
+      new Date("2026-11-16T13:30:00Z"), "America/New_York", person, io);
+    return { outcome, offered, tried, posted: saved[0]?.threads?.[0].messages.at(-1) };
+  };
+  const full = await run("full");
+  assert.deepEqual(full.offered, [["Office PC"]]);
+  assert.deepEqual(full.posted?.proposal?.run?.computer, office);
+  assert.ok(full.posted?.proposal?.run?.trying, "it goes to the computer, for its allow list");
+  assert.deepEqual(full.tried, [full.posted!.id]);
+  const asks = await run("propose");
+  assert.deepEqual([asks.posted?.proposal?.status, asks.posted?.proposal?.run?.trying, asks.tried], ["pending", undefined, []], "it waits for Run");
+  const kept = await run("full", "none");
+  assert.ok(kept.offered.every((names) => !names.length), "a runner on no computer is offered none");
+  assert.deepEqual([kept.tried, kept.posted?.proposal?.run], [[], undefined]);
+});

@@ -8,7 +8,7 @@
 // discover.ts (how chats read, pure), replies.ts (messages, replies and questions between agents), threads.ts (edits
 // that ask no agent) and routineRound.ts (a round of routines).
 import { createRoomCore } from "./room/core.ts";
-import type { RoomEngine } from "./room/core.ts";
+import type { RoomEngine, RoutineCommands } from "./room/core.ts";
 import { discover } from "./room/discover.ts";
 import * as replies from "./room/replies.ts";
 import { runRound } from "./room/routineRound.ts";
@@ -20,8 +20,8 @@ import type { AgentRequest } from "./agentRequest.ts";
 export type { Activity, Conversations, Discovery, RosterRow, RoutineRun, ThreadSummary } from "./room/types.ts";
 
 /** Room discovery and transitions share one interface in the side panel and the Chats page. */
-export function createConversations(workbench: Workbench, engine: RoomEngine, offers?: AgentRequest["offers"]): Conversations {
-  const core = createRoomCore(workbench, engine, offers);
+export function createConversations(workbench: Workbench, engine: RoomEngine, offers?: AgentRequest["offers"], commands?: RoutineCommands): Conversations {
+  const core = createRoomCore(workbench, engine, offers, commands);
   const session = () => workbench.getSnapshot().session;
   let rounds: Promise<unknown> = Promise.resolve();
   const conversations: Conversations = {

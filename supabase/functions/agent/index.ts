@@ -37,7 +37,7 @@ import type { Thread, ToolUse, WorkspaceData } from "../../../src/model.ts";
 import { atlasId } from "../../../src/model.ts";
 import { approvedTidies, askTidy, tidied } from "../../../src/tidying.ts";
 import type { TidyAsk, TidyJob, TidyOutcome } from "../../../src/tidying.ts";
-import { askRun, jobOf, ran, triedRuns } from "../../../src/running.ts";
+import { askRun, jobOf, ran, triedRuns, tryRun } from "../../../src/running.ts";
 import type { RunAsk, RunAsked, RunOutcome } from "../../../src/running.ts";
 import { normalize, saveThread } from "../../../src/workspace.ts";
 import type { Changes } from "../../../src/workspace.ts";
@@ -228,7 +228,7 @@ async function tidiedOn(user: string, worker: string, job: { id: string; thread_
 async function queueRuns(user: string, land: Land, changes: Changes, before: WorkspaceData) {
   const thread = changes.threads?.find((item) => item.id === land.thread);
   const earlier = before.threads.find((item) => item.id === land.thread)?.messages;
-  for (const message of thread ? triedRuns(thread, land.message, earlier) : []) {
+  for (const message of thread ? triedRuns(thread, (item) => item.replyTo === land.message, earlier) : []) {
     const { computer } = message.proposal.run;
     const at = { thread: land.thread, message: message.id };
     const job = jobOf(message.proposal, false);
@@ -246,9 +246,11 @@ async function queueRuns(user: string, land: Land, changes: Changes, before: Wor
 /**
  * Your Run of a command (D86), from any device: saved on its proposal in the stored workspace, then queued as an
  * approved job for its computer, whose helper hands it to the desktop app. Refused while that computer can't take it
- * (R12) or is still on an earlier ask. Costs no reply. Answers the records it wrote, for the page to take in.
+ * (R12) or is still on an earlier ask. Costs no reply. Answers the records it wrote, for the page to take in. A `tried`
+ * ask (a routine's command, slice 4) saves nothing and queues it unapproved, for that computer's allow list.
  */
 async function askRunFor(user: string, ask: RunAsk) {
+  if (ask.tried) return await tryRunFor(user, ask);
   let asked: RunAsked | undefined;
   let records: Records | undefined;
   try {
@@ -275,6 +277,30 @@ async function askRunFor(user: string, ask: RunAsk) {
     return refuse(502, failed);
   }
   return json({ records });
+}
+
+/** A routine's command job for its computer's allow list (D86 slice 4), as `askRunFor` says; why not lands on its card. */
+async function tryRunFor(user: string, ask: RunAsk) {
+  const stored = workspaceOf(Object.entries(await rpc("load_workspace_of", { p_user: user }) as Record<string, unknown>));
+  if (!stored) return refuse(502, "Your workspace couldn't be read. Try again.");
+  let tried: ReturnType<typeof tryRun>;
+  try {
+    tried = tryRun(normalize(stored).data, ask);
+  } catch (cause) {
+    return refuse(409, cause instanceof Error ? cause.message : "This command can't run now.");
+  }
+  const { computer, job, agentId } = tried;
+  if (await openJob(user, "command", ask.message)) return json({ records: { puts: [], deletes: [] } });
+  const refused = await runRefusal(user, computer).catch(() => `Couldn't reach ${computer.name}. Try again.`);
+  try {
+    if (refused) throw new Error(refused);
+    await createJobs(rpc).command(user, { agent: agentId, thread: ask.thread, message: ask.message }, job, computer.id);
+    return json({ records: { puts: [], deletes: [] } });
+  } catch {
+    const failed = refused ?? `Couldn't ask ${computer.name}. Try again.`;
+    const records = await storedThread(user, (data) => ran(data, ask, job, { failed })).catch(() => undefined);
+    return records ? json({ records }) : refuse(502, failed);
+  }
 }
 
 /** What a computer did with a command job it holds (D86), landed on its proposal; a command job asks nothing else. */

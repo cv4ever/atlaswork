@@ -1,12 +1,13 @@
 // Atlaswork on Windows (agents-design D77): the hosted app in a window that closes to the tray and starts at Windows
-// sign-in, so agents can keep working on this computer. The hosted app reaches twelve commands, from its own origin only
+// sign-in, so agents can keep working on this computer. The hosted app reaches fourteen commands, from its own origin only
 // (capabilities/app.json), or from this computer's dev server instead when settings.json names one (`dev_url`), for
 // the dev-only ChatGPT plan: what this app knows (`desktop_info`), pairing this computer with a token the account issued
 // (`pair`, kept in Windows Credential Manager, after a native confirmation a page can't click for you), forgetting it
 // (`unpair`), linking a folder through Windows' own picker and unlinking it (`link_folder`, `unlink_folder`), turning
 // search on or off and editing its list (`set_search`, `add_search_folder`, `remove_search_folder`, D78), turning
-// tidying on or off (`set_tidy`, D79), turning commands on or off and editing their allow list (`set_commands`,
-// `set_allow`, D86), and a notification (`notify`). Links to anywhere else open in the default
+// tidying on or off (`set_tidy`, D79), turning commands on or off, editing their allow list and trusting devices to
+// approve them (`set_commands`, `set_allow`, `trust_approver` and `untrust_approver` after a native dialog, D86), and a
+// notification (`notify`). Links to anywhere else open in the default
 // browser. While this computer is paired, the helper (desktop/helper, a compiled Deno program beside this one) runs its
 // jobs, opening only the folders linked here and, while search is on, the ones on its search list; for a request asked
 // in this window it may ask, on its stdout, to show a file or folder it found, which this app checks again before
@@ -15,7 +16,9 @@
 // itself between jobs (D85, update.rs).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod approve;
 mod run;
+mod secrets;
 mod tidy;
 mod update;
 
@@ -83,6 +86,9 @@ struct Settings {
     commands: bool,
     /// Commands that run without the person's Run, each with its arguments (run.rs). Never leaves this computer.
     allow: Vec<String>,
+    /// Devices whose passkey signature an approved command needs here (D86 slice 3); none, and the account's approval
+    /// is enough. Added only in this window, after a native dialog.
+    approvers: Vec<approve::Approver>,
     /// Start at sign-in was set once, on the first run; after that the tray's switch decides.
     autostart_chosen: bool,
     /// The first close said the app keeps working in the tray.
@@ -522,12 +528,30 @@ fn run_here(app: &AppHandle, order: run::Order) -> run::Outcome {
     if !order.approved && !run::allowed(&order.command, &settings.allow) {
         return run::Outcome::Unlisted { job, unlisted: true };
     }
+    // Once a device is trusted here, an approval runs only with its signature over this very order, and only once.
+    let signed = order.approved && !settings.approvers.is_empty();
+    if signed {
+        let computer = settings.computer.as_ref().map(|computer| computer.id.as_str()).unwrap_or("");
+        let text = approve::text(computer, &order.proposal, order.folder.as_deref(), &order.command);
+        let checked = order.signed.as_ref()
+            .ok_or_else(|| "This approval wasn't signed. Run it again from a device this computer trusts.".to_string())
+            .and_then(|signed| approve::check(signed, &settings.approvers, &text, &approval_origins()));
+        if let Err(failed) = checked {
+            return run::Outcome::Failed { job, failed };
+        }
+        if kept.signed_before(&order.proposal) {
+            return run::Outcome::Failed { job, failed: "That approval already ran here.".into() };
+        }
+    }
     let home = std::env::var("USERPROFILE").map(std::path::PathBuf::from).unwrap_or_else(|_| std::env::temp_dir());
     let outcome = match run::folder(order.folder.as_deref(), &home) {
         Ok(folder) => run::run(job, &order.command, &folder, run::LIMIT),
         Err(failed) => run::Outcome::Failed { job, failed },
     };
     kept.keep(&outcome);
+    if signed && matches!(outcome, run::Outcome::Ran { .. }) {
+        kept.keep_signed(&order.proposal);
+    }
     if let Some(Err(error)) = log.map(|log| run::save(&log, &kept)) {
         eprintln!("what the command came to couldn't be kept: {error}");
     }
@@ -579,15 +603,38 @@ struct DesktopInfo {
     window_key: String,
 }
 
-/// This computer's commands (D86) as the page shows them: whether they're on, and the allow list.
+/// This computer's commands (D86) as the page shows them: whether they're on, the allow list, and the devices trusted
+/// to approve, each with the code it shows.
 #[derive(Serialize)]
 struct CommandsInfo {
     on: bool,
     allow: Vec<String>,
+    approvers: Vec<ApproverInfo>,
+}
+
+#[derive(Serialize)]
+struct ApproverInfo {
+    id: String,
+    name: String,
+    code: String,
 }
 
 fn commands_info(settings: &Settings) -> CommandsInfo {
-    CommandsInfo { on: settings.commands, allow: settings.allow.clone() }
+    CommandsInfo {
+        on: settings.commands,
+        allow: settings.allow.clone(),
+        approvers: settings.approvers.iter()
+            .map(|approver| ApproverInfo { id: approver.id.clone(), name: approver.name.clone(), code: approve::code(&approver.key) }).collect(),
+    }
+}
+
+/// Where a passkey may sign an approval: the hosted app, and in a debug build the local dev servers.
+fn approval_origins() -> Vec<&'static str> {
+    let mut origins = vec![APP_URL];
+    if cfg!(debug_assertions) {
+        origins.extend(["http://localhost:5191", "http://localhost:5197", "http://localhost:5198", "http://localhost:5199"]);
+    }
+    origins
 }
 
 /// This computer's search (D78) as the page shows it: whether it's on, its list, and the usual folders not on it yet.
@@ -839,6 +886,61 @@ fn set_allow(app: AppHandle, allow: Vec<String>) -> Result<CommandsInfo, String>
     Ok(commands_info(&settings))
 }
 
+/// Trusts a device to approve commands here (D86 slice 3), once the person confirms in a native dialog that shows the
+/// code the device shows: the page, and the account behind it, can offer a device but never make it trusted.
+#[tauri::command]
+async fn trust_approver(app: AppHandle, id: String, name: String, key: String) -> Result<CommandsInfo, String> {
+    let approver = approve::approver(&id, &name, &key)?;
+    let code = approve::code(&approver.key);
+    let confirmed = app
+        .dialog()
+        .message(format!(
+            "Commands you approve on \u{201c}{}\u{201d} will run on this computer, and once a device is trusted here, \
+             approvals from anywhere else won't. Trust it only if it shows the code {code}.",
+            approver.name
+        ))
+        .title("Trust this device to approve commands?")
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom("It shows that code".into(), "Not now".into()))
+        .blocking_show();
+    if !confirmed {
+        return Err("Not now".into());
+    }
+    let settings = change_settings(&app, |settings| {
+        settings.approvers.retain(|kept| kept.id != approver.id);
+        if settings.approvers.len() >= approve::MOST {
+            return Err(format!("Keep it to {} devices.", approve::MOST));
+        }
+        settings.approvers.push(approver.clone());
+        Ok(())
+    })?;
+    Ok(commands_info(&settings))
+}
+
+/// Stops trusting a device here, once the person confirms in a native dialog; with none left, the account's approval
+/// is enough again, so a page can't quietly undo what trusting set up.
+#[tauri::command]
+async fn untrust_approver(app: AppHandle, id: String) -> Result<CommandsInfo, String> {
+    let Some(name) = load_settings(&app).approvers.into_iter().find(|kept| kept.id == id).map(|kept| kept.name) else {
+        return Ok(commands_info(&load_settings(&app)));
+    };
+    let confirmed = app
+        .dialog()
+        .message(format!("Commands approved on \u{201c}{name}\u{201d} won't run here any more."))
+        .title("Stop trusting this device?")
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom("Stop trusting it".into(), "Keep it".into()))
+        .blocking_show();
+    if !confirmed {
+        return Err("Kept".into());
+    }
+    let settings = change_settings(&app, |settings| {
+        settings.approvers.retain(|kept| kept.id != id);
+        Ok(())
+    })?;
+    Ok(commands_info(&settings))
+}
+
 /// Adds a folder to the search list: a usual one it offered, by its path, or else one the person picks in Windows' own
 /// picker. A folder holding listed ones takes their place; one inside a listed folder, or among Windows', programs' or
 /// apps' own, is refused. None when the person cancels.
@@ -948,6 +1050,8 @@ fn main() {
             set_tidy,
             set_commands,
             set_allow,
+            trust_approver,
+            untrust_approver,
             add_search_folder,
             remove_search_folder,
             notify

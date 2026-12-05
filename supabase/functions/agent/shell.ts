@@ -3,7 +3,7 @@
 // account's computers whose commands are on, with a working folder and why. Run, or a full-write agent's command as it
 // lands, is a job for that computer (src/running.ts); the desktop app there checks its own allow list and runs it
 // (desktop/src-tauri/src/run.rs). These shape what goes there and back. No Deno or browser APIs, so tests cover it.
-import type { RunAsk, RunJob, RunOutcome } from "../../../src/running.ts";
+import type { RunAsk, RunJob, RunOutcome, Signed } from "../../../src/running.ts";
 import type { Snapshot } from "./contract.ts";
 import { isRecord } from "./validate.ts";
 
@@ -12,9 +12,21 @@ export const runLimits = { command: 1_000, folder: 400, why: 200, output: 8_000 
 
 const isText = (value: unknown, most: number): value is string => typeof value === "string" && value.length > 0 && value.length <= most;
 
-/** Your Run of a command from a page, or null. */
-export const runAskOf = (value: unknown): RunAsk | null => isRecord(value) && isText(value.thread, 200) && isText(value.message, 200)
-  && isText(value.proposal, 200) ? { thread: value.thread, message: value.message, proposal: value.proposal } : null;
+/** A device's signature over an approval (D86 slice 3), each part base64url and bounded, or undefined. */
+const signedOf = (value: unknown): Signed | undefined => {
+  const part = (text: unknown, most: number) => isText(text, most) && /^[A-Za-z0-9_-]+$/.test(text);
+  return isRecord(value) && part(value.credential, 400) && part(value.authenticator, 400) && part(value.client, 2_000) && part(value.signature, 200)
+    ? { credential: value.credential as string, authenticator: value.authenticator as string, client: value.client as string, signature: value.signature as string }
+    : undefined;
+};
+
+/** Your Run of a command from a page, signed or not, or its ask for a routine's command job (`tried`), or null. */
+export const runAskOf = (value: unknown): RunAsk | null => {
+  if (!isRecord(value) || !isText(value.thread, 200) || !isText(value.message, 200) || !isText(value.proposal, 200)) return null;
+  const signed = signedOf(value.signed);
+  if ((value.tried !== undefined && value.tried !== true) || (value.signed !== undefined && !signed)) return null;
+  return { thread: value.thread, message: value.message, proposal: value.proposal, ...value.tried && { tried: true as const }, ...signed && { signed } };
+};
 
 /** The run ask a request body carries (`{"run": …}`), or null for any other body. */
 export function runAskIn(text: string): RunAsk | null {
@@ -27,13 +39,16 @@ export function runAskIn(text: string): RunAsk | null {
   }
 }
 
-/** A command job's request as stored (its JSON text), or null. */
+/** A command job's request as stored (its JSON text), with the approval's signature it carries, or null. */
 export function runJobOf(text: string): RunJob | null {
   let value: unknown;
   try { value = JSON.parse(text); } catch { return null; }
-  return isRecord(value) && isText(value.proposal, 200) && isText(value.command, runLimits.command) && typeof value.approved === "boolean"
-    && (value.folder === undefined || isText(value.folder, runLimits.folder))
-    ? { proposal: value.proposal, command: value.command, ...value.folder !== undefined && { folder: value.folder as string }, approved: value.approved }
+  if (!isRecord(value)) return null;
+  const signed = signedOf(value.signed);
+  return isText(value.proposal, 200) && isText(value.command, runLimits.command) && typeof value.approved === "boolean"
+    && (value.folder === undefined || isText(value.folder, runLimits.folder)) && (value.signed === undefined || !!signed)
+    ? { proposal: value.proposal, command: value.command, ...value.folder !== undefined && { folder: value.folder as string }, approved: value.approved,
+      ...signed && { signed } }
     : null;
 }
 

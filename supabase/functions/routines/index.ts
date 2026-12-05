@@ -11,7 +11,9 @@ import { AgentError, runAgent } from "../agent/logic.ts";
 import type { Model } from "../agent/logic.ts";
 import { complete, groq, sessionOf, workersAi } from "../agent/provider.ts";
 import { accountRecordsOf, workspaceOf } from "../../../src/records.ts";
-import { normalize } from "../../../src/workspace.ts";
+import { ran, tryRun } from "../../../src/running.ts";
+import { normalize, saveThread } from "../../../src/workspace.ts";
+import { createJobs } from "../agent/jobs.ts";
 import { runDue } from "./run.ts";
 import type { Io } from "./run.ts";
 import { createPushes } from "./send.ts";
@@ -81,7 +83,30 @@ function ioFor(user: string, zone: string): Io {
       const { puts, deletes } = accountRecordsOf(changes, before);
       await rpc("save_workspace_of", { p_user: user, p_puts: Object.fromEntries(puts), p_deletes: deletes });
     },
+    runs: async () => (await commandComputers(user)).map(({ id, name }) => ({ id, name })),
+    async tryRun(ask, agent) {
+      const stored = workspaceOf(Object.entries(await rpc("load_workspace_of", { p_user: user }) as Record<string, unknown>));
+      if (!stored) throw new Error("the workspace couldn't be read.");
+      const before = normalize(stored).data;
+      const { computer, job } = tryRun(before, ask);
+      const on = (await commandComputers(user)).some(({ id }) => id === computer.id);
+      const failed = on ? `Couldn't ask ${computer.name}. Try again.` : `Commands are off on ${computer.name}. Turn them on in Atlaswork there.`;
+      if (on && await createJobs(rpc).command(user, { agent, thread: ask.thread, message: ask.message }, job, computer.id).then(() => true, () => false)) return;
+      const thread = ran(before, ask, job, { failed });
+      if (thread) await this.save(saveThread(before, thread).changes, before);
+      throw new Error(failed);
+    },
   };
+}
+
+/** `user`'s computers with commands on (D86), read with the service role. */
+async function commandComputers(user: string): Promise<{ id: string; name: string }[]> {
+  const key = env("SUPABASE_SERVICE_ROLE_KEY");
+  const response = await fetch(`${env("SUPABASE_URL")}/rest/v1/computers?select=id,name&user_id=eq.${encodeURIComponent(user)}&commands=is.true&order=created_at`,
+    { headers: { apikey: key, Authorization: `Bearer ${key}` } });
+  if (!response.ok) throw new Error(`computers: HTTP ${response.status}`);
+  const rows = await response.json();
+  return Array.isArray(rows) ? rows : [];
 }
 
 const notify = createPushes(rpc, env("VAPID_KEYS"));

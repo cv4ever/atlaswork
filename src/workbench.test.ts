@@ -1253,3 +1253,32 @@ test("an older Routine proposal cannot re-ask an unrelated user message", async 
   assert.equal(called, false);
   assert.deepEqual(workbench.getSnapshot().data!.threads[0].messages, data.threads[0].messages);
 });
+
+test("a routine on the page may propose a command on its runner's computers, and a full-write runner's asks for its allow-list job (D86 slice 4)", async () => {
+  const office = { id: "5d2f1c3a-0b1e-4c2d-9e8f-7a6b5c4d3e2f", name: "Office PC" };
+  const run = async (writeMode: "full" | "propose") => {
+    const data = fixture();
+    data.agents[0] = { ...data.agents[0], writeMode, tools: { ...data.agents[0].tools, "run-commands": true },
+      routines: [{ id: "disk", kind: "check-in", time: "08:00", repeat: { every: "week", days: [4], weeks: 1 }, since: "" }] };
+    const local = memory(data);
+    const workbench = createWorkbench(local.store, local.sessions, local.history);
+    await workbench.load();
+    const offered: unknown[] = [];
+    const tried: { message: string; tried?: true }[] = [];
+    const rooms = createConversations(workbench, { reply: async (request) => {
+      offered.push(request.runs);
+      const proposal = proposalOf(request, { command: "run_command", args: { computer: "Office PC", command: "Get-Volume", why: "Free space" } });
+      return { text: "Checking the disk.", ...proposal && { proposal } };
+    } }, undefined, { runs: async () => [office], tryRun: async (ask) => { tried.push(ask); } });
+    const counts = await rooms.runRoutines(new Date(2026, 9, 22, 12));
+    const posted = workbench.getSnapshot().data!.threads.flatMap((thread) => thread.messages).find((message) => message.proposal?.run);
+    return { counts, offered, tried, posted };
+  };
+  const full = await run("full");
+  assert.deepEqual(full.offered, [[office]]);
+  assert.deepEqual(full.posted?.proposal?.run?.computer, office);
+  assert.deepEqual(full.tried.map(({ message, tried }) => ({ message, tried })), [{ message: full.posted!.id, tried: true }]);
+  const asks = await run("propose");
+  assert.equal(asks.posted?.proposal?.status, "pending");
+  assert.deepEqual(asks.tried, [], "a propose-only runner's waits for Run");
+});

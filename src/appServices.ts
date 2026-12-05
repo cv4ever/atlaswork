@@ -7,6 +7,7 @@ import type { AgentEngine } from "./atlas.ts";
 import type { AgentRequest } from "./agentRequest.ts";
 import type { Away } from "./away.ts";
 import { createConversations } from "./conversations.ts";
+import { listComputers } from "./computers.ts";
 import { desktop } from "./desktop.ts";
 import { createJobWatch, isOpen } from "./jobs.ts";
 import type { Job } from "./jobs.ts";
@@ -41,7 +42,11 @@ export function createAppServices({ store, engine, sessions, history, signedIn =
 }): App {
   const shell = createRef<WorkbenchShellHandle>();
   const workbench = createWorkbench(store, sessions, history);
-  const conversations = createConversations(workbench, engine, offers);
+  // Routines may propose commands (D86 slice 4) on the account's computers with them on; what a job ask wrote comes in.
+  const conversations = createConversations(workbench, engine, offers, signedIn && run ? {
+    runs: async () => (await listComputers()).filter((computer) => computer.commands).map(({ id, name }) => ({ id, name })),
+    tryRun: async (ask) => workbench.absorb(await run(ask)),
+  } : undefined);
   const held = (job: Job) => workbench.getSnapshot().data?.threads.find((thread) => thread.id === job.threadId)
     ?.messages.some((message) => message.id === job.messageId);
   const hidden = () => document.visibilityState !== "visible";

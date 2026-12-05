@@ -1,7 +1,7 @@
 // The cards an agent hands you in a chat (agents-design D13, D50, D53, D57, D61, D79, D86): proposed tasks, notes,
 // projects, changes, files to tidy and a command to run, with Apply (Run) and Reject; an agent Atlas drafted; a
 // question for another agent. AgentPanel places them under their message. Styles: `src/styles/chat-panel.css`.
-import { Component, useState } from "react";
+import { Component, useEffect, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import {
   Archive, CalendarClock, CalendarDays, Check, CheckCheck, ChevronDown, CircleCheck, Clock, FileText, FolderInput, FolderOpen, LayoutGrid,
@@ -24,6 +24,8 @@ import { suggestedAgents } from "./suggestedAgents.ts";
 import { titleOf } from "./dataBlocks/parts.tsx";
 import { Tip } from "./Popups.tsx";
 import { fileNameOf, tidyTarget, windowsPath } from "../supabase/functions/agent/tidy.ts";
+import { desktop } from "./desktop.ts";
+import { chains, onAllowList } from "./running.ts";
 import { Emblem } from "./Emblem.tsx";
 
 /** A count in words, the way a card's heading says it ("1 change", "3 tasks"). */
@@ -128,6 +130,37 @@ function CommandResult({ run, since, today, onRun }: { run: NonNullable<Proposal
     </div>
     {output ? <details className="proposal-output"><summary>What it printed</summary><pre><code>{output}</code></pre></details>
       : <small className="proposal-where">It printed nothing.</small>}
+    <AlwaysAllow run={run} />
+  </>;
+}
+
+/**
+ * After a command ran, in its own computer's window only, since only that window edits the computer's allow list
+ * (D86): one tap lets the same command, with any words after it, run without your Run from now on. Nothing for a
+ * chain, which the list never holds, or a command the list already lets run.
+ */
+function AlwaysAllow({ run }: { run: NonNullable<Proposal["run"]> }) {
+  const [allow, setAllow] = useState<string[] | null>(null);
+  const [failed, setFailed] = useState("");
+  const entry = run.command.trim().split(/\s+/).join(" ");
+  useEffect(() => {
+    let live = true;
+    void desktop?.info().then((info) => {
+      if (live && info.computer?.id === run.computer.id && info.commands?.on) setAllow(info.commands.allow);
+    }, () => undefined);
+    return () => { live = false; };
+  }, [run.computer.id]);
+  if (!allow || chains(entry) || entry.length > 200) return null;
+  if (onAllowList(entry, allow)) return <small className="proposal-where">On this computer's allow list.</small>;
+  const add = () => void desktop!.setAllow([...allow, entry]).then((kept) => setAllow(kept.allow),
+    (cause) => setFailed(cause instanceof Error ? cause.message : String(cause)));
+  return <>
+    <div className="proposal-result" data-tone="quiet">
+      <Tip label={`From now on ${entry}, with anything after it, runs here as soon as an agent with full write proposes it`}>
+        <button type="button" className="quiet-button" onClick={add}><Check size={14} aria-hidden="true" />Always allow here</button>
+      </Tip>
+    </div>
+    {failed && <p className="inline-error" role="alert">{failed}</p>}
   </>;
 }
 /**

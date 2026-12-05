@@ -3,7 +3,7 @@
 -- token at once, fails the work waiting for it and forgets where things are on it (D80).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(81);
+select plan(88);
 insert into auth.users (id, invited_at) values ('00000000-0000-0000-0000-000000000501', now()), ('00000000-0000-0000-0000-000000000502', now());
 insert into auth.users (id, is_anonymous) values ('00000000-0000-0000-0000-000000000503', true);
 create temporary table pc (owner text, id uuid, token text);
@@ -225,6 +225,20 @@ set local role anon;
 set local request.jwt.claims = '{"role":"anon"}';
 select throws_ok($$ select public.next_computer_job((select token from pc where owner = 'a')) $$, '28000', null, 'its token stops at once');
 
+set local role authenticated;
+-- Approving devices (D86 slice 3, migration 20261205200000_approvers.sql): only public keys, each account its own.
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000501","role":"authenticated"}';
+select ok(public.add_approver('cred-aaaaaaaaaaaaaaaa', 'Phone', 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'), 'an account offers a device''s key');
+select results_eq($$ select name from public.approvers $$, $$ values ('Phone') $$, 'and reads it');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000502","role":"authenticated"}';
+select is((select count(*)::int from public.approvers), 0, 'another account doesn''t see it');
+select ok(not public.add_approver('cred-aaaaaaaaaaaaaaaa', 'Mine now', 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'), 'nor takes its passkey over');
+select ok(not public.remove_approver('cred-aaaaaaaaaaaaaaaa'), 'nor removes it');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000501","role":"authenticated"}';
+select ok(public.remove_approver('cred-aaaaaaaaaaaaaaaa'), 'its account removes it');
+set local role anon;
+set local request.jwt.claims = '{"role":"anon"}';
+select throws_ok($$ select public.add_approver('cred-bbbbbbbbbbbbbbbb', 'X', 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA') $$, '42501', null, 'and signed out, nobody adds one');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000501","role":"authenticated"}';
 select lives_ok($$ select public.register_computer('PC ' || n) from generate_series(1, 10) as n $$, 'an account registers up to ten');

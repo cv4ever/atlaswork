@@ -14,6 +14,7 @@ import type { Computer } from "../computers.ts";
 import { computerName, desktop } from "../desktop.ts";
 import type { DesktopCommands, DesktopInfo, DesktopSearch } from "../desktop.ts";
 import { Tip } from "../Popups.tsx";
+import { ApprovingDevices } from "./ApprovingDevices.tsx";
 import { editedAgo } from "../StatusBar.tsx";
 import { locale } from "../dates.ts";
 
@@ -70,16 +71,24 @@ function mayWords(computer: Computer) {
 }
 
 /**
- * The commands that run here without your Run (D86): each with Remove, and one more to add. The app refuses one that
- * chains commands and says why, which `onChange` reports by returning false.
+ * Commands that only read, offered as a start for the allow list (D86): none takes an argument that writes a file, as
+ * `git log --output` would.
+ */
+const starterCommands = ["hostname", "Get-Date", "Get-Location", "Get-ChildItem", "Get-Process", "Get-Service", "Get-Volume", "git status"];
+
+/**
+ * The commands that run here without your Run (D86): each with Remove, one more to add, and the read-only starters
+ * in one tap while any is missing. The app refuses one that chains commands and says why, which `onChange` reports by
+ * returning false.
  */
 function AllowList({ allow, busy, onChange }: { allow: string[]; busy: boolean; onChange: (allow: string[]) => Promise<boolean> }) {
   const [adding, setAdding] = useState("");
+  const missing = starterCommands.filter((starter) => !allow.some((entry) => entry.toLowerCase() === starter.toLowerCase()));
   return <>
     <div className="setting-row setting-row-stacked">
       <div><strong>Run without asking</strong>
         <p>{allow.length ? "These run as soon as an agent with full write proposes them, with anything after them. Everything else waits for your Run."
-          : "Nothing runs without your Run. Add a command that only reads, such as git status, to let it run at once."}</p></div>
+          : "Nothing runs without your Run. Add commands that only read to let them run at once."}</p></div>
     </div>
     {allow.map((entry) => (
       <div className="setting-row" key={entry}>
@@ -87,6 +96,10 @@ function AllowList({ allow, busy, onChange }: { allow: string[]; busy: boolean; 
         <button className="secondary-button" disabled={busy} onClick={() => void onChange(allow.filter((item) => item !== entry))}><Minus size={16} />Remove</button>
       </div>
     ))}
+    {missing.length > 0 && <div className="setting-row">
+      <div><p>Commands that only read: {missing.map((command, index) => <Fragment key={command}>{index > 0 && ", "}<code>{command}</code></Fragment>)}</p></div>
+      <button className="secondary-button" disabled={busy} onClick={() => void onChange([...allow, ...missing])}><Plus size={16} />Allow these</button>
+    </div>}
     <form className="account-form" onSubmit={(event) => {
       event.preventDefault();
       if (adding.trim()) void onChange([...allow, adding.trim()]).then((kept) => { if (kept) setAdding(""); });
@@ -282,6 +295,9 @@ export function ComputersSection() {
             </div>
           )}
         </Fragment>)}
+        {/* Approving devices (D86 slice 3), once any computer runs commands; trusting one is for this computer's window. */}
+        {computers.some((computer) => computer.commands) && <ApprovingDevices suggested={info ? suggested : ""} busy={busy} run={run}
+          trusted={commanding ? info?.commands?.approvers : undefined} onTrusted={(commands) => setInfo({ ...info!, commands })} />}
       </div>
       {error && <p className="field-error" role="alert">{error}</p>}
       <p className="settings-note">Agents work on a computer through the Atlaswork desktop app there.</p>

@@ -40,7 +40,7 @@ export async function answer(core: RoomCore, threadId: string, askId: string) {
     onProgress: core.progressIn(threadId, agent) });
   const owner = live(agent.id);
   if (!owner || !stillHere()) return;
-  core.postLanded(threadId, { ...stamp(owner.id), answers: askId }, proposals.land({ data: current(), reply, agentId: owner.id }),
+  void core.postLanded(threadId, { ...stamp(owner.id), answers: askId }, proposals.land({ data: current(), reply, agentId: owner.id }),
     thinkingIn(reply.usage, answering));
   if (!ask.then || !live(by.id)) return;
   core.replying(threadId, by);
@@ -52,7 +52,7 @@ export async function answer(core: RoomCore, threadId: string, askId: string) {
   const asker = live(by.id);
   if (!asker || !stillHere()) return;
   const landed = proposals.land({ data: current(), reply: followed, agentId: asker.id, attachedNoteId: threadOf(current(), threadId).attachedNoteId });
-  core.postLanded(threadId, { ...stamp(asker.id), followsUp: askId }, landed, thinkingIn(followed.usage, asking));
+  void core.postLanded(threadId, { ...stamp(asker.id), followsUp: askId }, landed, thinkingIn(followed.usage, asking));
 }
 
 /**
@@ -109,7 +109,7 @@ export async function respond(core: RoomCore, threadId: string, messageId: strin
         const owner = member(agent.id);
         if (!owner) continue;
         const landed = proposals.land({ data: current(), reply, agentId: owner.id, attachedNoteId: threadOf(current(), threadId).attachedNoteId });
-        core.postLanded(threadId, { role: "agent", agentId: agent.id, replyTo: messageId, at: new Date().toISOString() }, landed, thinkingIn(reply.usage, agent));
+        void core.postLanded(threadId, { role: "agent", agentId: agent.id, replyTo: messageId, at: new Date().toISOString() }, landed, thinkingIn(reply.usage, agent));
         // A pair you always let talk asks at once; the answer comes before the next responder (D50).
         const sent = landed.messages.find((said) => said.ask?.status === "sent")?.ask;
         if (sent) await answer(core, threadId, sent.id);

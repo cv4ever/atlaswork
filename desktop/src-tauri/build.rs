@@ -22,6 +22,8 @@ fn main() {
             "set_tidy",
             "set_commands",
             "set_allow",
+            "trust_approver",
+            "untrust_approver",
             "add_search_folder",
             "remove_search_folder",
             "notify",

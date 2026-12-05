@@ -15,6 +15,8 @@ import { reviewable } from "../formFill.ts";
 import { countUsage } from "../usage.ts";
 import { todayDate } from "../view.ts";
 import * as workspace from "../workspace.ts";
+import { signApproval } from "../approving.ts";
+import { approvalText } from "../running.ts";
 
 export class CrewActions extends RecordActions {
   /**
@@ -169,7 +171,9 @@ export class CrewActions extends RecordActions {
     if (!message) return this.toast("This command is no longer in the conversation.");
     if (!this.run) return this.toast("Sign in to run commands on your computers.");
     try {
-      this.workbench.absorb(await this.run({ thread: threadId, message: message.id, proposal: proposalId }));
+      // A device that approves commands signs this very order (D86 slice 3); one that doesn't sends it unsigned.
+      const signed = await signApproval(approvalText(run.computer.id, { proposal: proposalId, command: run.command, folder: run.folder }));
+      this.workbench.absorb(await this.run({ thread: threadId, message: message.id, proposal: proposalId, ...signed && { signed } }));
       this.toast(`It waits for ${run.computer.name} to run it.`);
     } catch (cause) {
       this.toast(cause instanceof Error ? cause.message : "Couldn't reach your account. Try again.");

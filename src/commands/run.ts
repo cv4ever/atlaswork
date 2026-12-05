@@ -10,7 +10,8 @@ import { lower } from "./request.ts";
 
 export const run_command: CommandDef = {
   needs: ["run-commands"],
-  when: (request) => !!request.land,
+  // A chat reply the function lands, or a routine given the computers it may use (D86 slice 4).
+  when: (request) => !!request.land || !!request.runs?.length,
   spec: () => ({
     description: "Propose running one PowerShell command on one of the person's computers, as them and without admin rights. It runs at once only if that computer's allow list has it; otherwise it waits for the person's Run. It runs after your reply; what it prints comes back to you in a later message.",
     progress: "Preparing a command",

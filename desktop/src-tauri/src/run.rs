@@ -21,13 +21,17 @@ pub const ENTRY_CHARS: usize = 200;
 /// The jobs whose answer this computer remembers.
 const KEPT: usize = 200;
 
-/// A command job's order: the command, the folder it runs in, and whether the person approved it.
+/// A command job's order: the command, the folder it runs in, whether the person approved it, and the passkey
+/// signature that approval carries (approve.rs), once this computer trusts a device.
 #[derive(Deserialize)]
 pub struct Order {
     pub job: String,
+    #[serde(default)]
+    pub proposal: String,
     pub command: String,
     pub folder: Option<String>,
     pub approved: bool,
+    pub signed: Option<crate::approve::Signed>,
 }
 
 /// What the app tells the helper about a job: what the command printed and how it ended (no exit code when it was
@@ -93,10 +97,12 @@ pub fn entry(text: &str) -> Result<String, String> {
     Ok(text)
 }
 
-/// What this computer remembers of the jobs it ran, newest last.
+/// What this computer remembers of the jobs it ran, newest last, and the proposals a signed approval ran, so each runs once.
 #[derive(Default, Serialize, Deserialize)]
 pub struct Log {
     runs: Vec<Outcome>,
+    #[serde(default)]
+    signed: Vec<String>,
 }
 
 pub fn load(path: &Path) -> Log {
@@ -118,6 +124,18 @@ impl Log {
         let over = self.runs.len().saturating_sub(KEPT);
         self.runs.drain(..over);
     }
+
+    /// Whether a signed approval of `proposal` already ran a command here.
+    pub fn signed_before(&self, proposal: &str) -> bool {
+        self.signed.iter().any(|kept| kept == proposal)
+    }
+
+    /// Remembers that a signed approval of `proposal` ran.
+    pub fn keep_signed(&mut self, proposal: &str) {
+        self.signed.push(proposal.to_string());
+        let over = self.signed.len().saturating_sub(KEPT * 5);
+        self.signed.drain(..over);
+    }
 }
 
 /// Where a command runs: the folder it names, when that's a folder on this computer, else `home`.
@@ -133,14 +151,15 @@ pub fn folder(named: Option<&str>, home: &Path) -> Result<PathBuf, String> {
     }
 }
 
-/// The first `OUTPUT_CHARS` characters of what a command printed, saying when more was cut.
+/// The first `OUTPUT_CHARS` characters of what a command printed, secrets blanked (`secrets.rs`), saying when more was
+/// cut.
 pub fn kept_output(stdout: &[u8], stderr: &[u8]) -> String {
     let (out, err) = (String::from_utf8_lossy(stdout), String::from_utf8_lossy(stderr));
-    let both = match (out.trim_end(), err.trim_end()) {
+    let both = crate::secrets::hide(&match (out.trim_end(), err.trim_end()) {
         (out, "") => out.to_string(),
         ("", err) => err.to_string(),
         (out, err) => format!("{out}\n{err}"),
-    };
+    });
     if both.chars().count() <= OUTPUT_CHARS {
         return both;
     }
