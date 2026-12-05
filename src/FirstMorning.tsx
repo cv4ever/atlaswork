@@ -21,6 +21,7 @@ import type { StarterProject } from "./starterProjects.ts";
 import { useTyped } from "./useTyped.ts";
 import { Tip } from "./Popups.tsx";
 import { Emblem } from "./Emblem.tsx";
+import { SpeechTail } from "./today/SpeechTail.tsx";
 
 /** Tilts the card under the pointer toward it (the first-run flow's trick). */
 function tilt(event: MouseEvent<HTMLElement>) {
@@ -78,10 +79,8 @@ export default function FirstMorning({ data, name, start, card = false, onStart,
 
   if (card) return (
     <>
-      <header className="phone-card-band">
-        <img src={portraitSrc(speaker)} alt="" />
-        <p><strong>{speaker.name}</strong><span>{domain ? `${domain.name}, a first project` : "Getting started"}</span></p>
-      </header>
+      {/* No face on the card: its tail points at the speaker's face in the crew row above (agents-design D86). */}
+      <SpeechTail agentId={speaker.id} />
       <div className="phone-card-body">
         <h2>{line[0]}</h2>
         <p>{domain ? "Pick one and I'll fill in its page and first steps." : "Pick a domain and its agent sets up a first project with you, in two minutes."}</p>

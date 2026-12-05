@@ -136,8 +136,9 @@ the parts of the day in the main column, the crew's rail beside them, then what'
 
 Phones open on the crew instead (agents-design D86, Carlos's pick of 2026-12-05; `src/today/PhoneToday.tsx`): under
 the head, the crew's faces (`.phone-crew`: the attention ring and count on whoever waits on you, a dot for news, a tap
-opens their chat), one card at a time for what waits (`.phone-card`: the agent's flat band, the question in Fraunces,
-its answer and Not now as 44px buttons, Talk it over and Other time under them, "2 of 4" with arrows and a swipe; the
+opens their chat), one card at a time for what waits (`.phone-card`: a speech bubble with no face of its own, its tail
+pointing at the speaker in the row, `SpeechTail.tsx`; time and place in one accent line, the question in Fraunces, its
+answer and Not now as 44px buttons, Talk it over and Other time under them, "2 of 4" with arrows and a swipe; the
 next card rises 12px once the deck has moved; while the first morning's guide waits it is the first card, its domains
 and ideas as answer pills, `.phone-card-pick`), Next (three task rows, `nextUpOf`) with "The whole day", and Ask Atlas
 held at the screen's foot (`.phone-ask`). The whole day is the page below as phones draw it: the crew's rail first,
