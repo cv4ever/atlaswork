@@ -235,6 +235,21 @@ export function atlasLineOf(open: Task[], focus: Task | undefined, steps: DaySte
   return { lead, before: "", after: ` matters most today${reason}.${after}` };
 }
 
+/**
+ * The phone Today's Next (agents-design D86): the few open tasks to do next, in this order: the one you starred, the
+ * late ones from the tray (oldest first), whatever the parts you're past left open, the part you're in and the ones
+ * after it in their order, then the rest of the tray. `asked` are the tasks a card above already asks about, left out
+ * so one task never shows twice.
+ */
+export function nextUpOf(shown: TodayDay, focus: Task | undefined, day: string, nowMinute: number, asked: ReadonlySet<string> = new Set(), count = 3): Task[] {
+  const now = dayParts.findIndex((part) => part.part === partAt(nowMinute));
+  const placed = dayParts.flatMap((part) => shown.parts[part.part]);
+  const missed = dayParts.slice(0, now).flatMap((part) => shown.parts[part.part]);
+  const late = shown.anytime.filter((task) => task.due < day);
+  const ordered = [...focus ? [focus] : [], ...late, ...missed, ...placed.filter((task) => !missed.includes(task)), ...shown.anytime];
+  return [...new Set(ordered)].filter((task) => !task.done && !asked.has(task.id)).slice(0, count);
+}
+
 /** Crew agents with nothing to say today: no brief on Today and no step. */
 export const quietAgentsOf = (agents: Agent[], briefs: TodayBrief[][], steps: DayStep[]) => agents.filter((agent) => agent.id !== atlasId && !agent.archived
   && !briefs.some((entries) => entries[0].brief.agent.id === agent.id) && !steps.some((step) => step.agent.id === agent.id));

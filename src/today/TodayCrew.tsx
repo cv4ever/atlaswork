@@ -13,18 +13,37 @@ import { atlasLineOf, clockOf, dayParts, minuteNow } from "./day.ts";
 import type { DayStep } from "./day.ts";
 import { useDaySteps } from "./steps.ts";
 
+/**
+ * Other time for a step: the free half hours its task fits, the parts of the day, or anytime. Nothing when the step
+ * has no task to move. Shared by the crew's rail and the phone's card (PhoneToday.tsx).
+ */
+export function OtherTime({ step }: { step: DayStep }) {
+  const { actions } = useApp();
+  const free = useView((view) => view.todayFree);
+  if (!step.task || step.proposal && !step.proposal.change) return null;
+  // A plan's step put elsewhere is answered: the plan's own time no longer stands, so the step leaves the rail for today.
+  const place = (at: string, words: string) => {
+    actions.placeInDay([{ id: step.task!.id, at }], `Put “${step.title}” ${words}.`);
+    if (step.proposal) actions.skipStep(step.key);
+  };
+  return (
+    <Picker className="tray-menu" label={`Another time for “${step.title}”`} tip="Pick another time"
+      trigger={<button type="button" className="quiet-button">Other time</button>}>
+      <Menu.GroupLabel>Another time today</Menu.GroupLabel>
+      {free.filter((minute) => minute !== step.minute).slice(0, 4).map((minute) => (
+        <Menu.Item key={minute} onClick={() => place(clockOf(minute), `at ${clockOf(minute)}`)}>At {clockOf(minute)}, free</Menu.Item>
+      ))}
+      {dayParts.map((part) => <Menu.Item key={part.part} onClick={() => place(part.part, `in the ${part.label.toLowerCase()}`)}>In the {part.label.toLowerCase()}</Menu.Item>)}
+      <Menu.Item onClick={() => place("", "in today's tray")}>Anytime today</Menu.Item>
+    </Picker>
+  );
+}
+
 /** One next step: who suggests it, where it lands in your day and why; nothing changes until Apply. `face` is false
  *  when the agent's face already shows above it (Atlas heads the rail; one face per agent on screen, D40). */
 function CrewStep({ step, face }: { step: DayStep; face: boolean }) {
   const portraitSrc = usePortraitSrc();
   const { actions } = useApp();
-  const free = useView((view) => view.todayFree);
-  // A plan's step put elsewhere is answered: the plan's own time no longer stands, so the step leaves the rail for today.
-  const place = (at: string, words: string) => {
-    if (!step.task) return;
-    actions.placeInDay([{ id: step.task.id, at }], `Put “${step.title}” ${words}.`);
-    if (step.proposal) actions.skipStep(step.key);
-  };
   return (
     <article id={`step-${step.key}`} tabIndex={-1} className="crew-step" style={{ "--hue": step.hue } as CSSProperties} aria-label={`${step.agent.name} suggests: ${step.title}`}>
       {face && <img src={portraitSrc(step.agent)} alt="" />}
@@ -34,17 +53,7 @@ function CrewStep({ step, face }: { step: DayStep; face: boolean }) {
       <p className="crew-step-why">{step.why}</p>
       <div className="crew-step-actions">
         <button className="primary-button" onClick={() => actions.applySteps([step])}>Apply</button>
-        {step.task && (!step.proposal || step.proposal.change) && (
-          <Picker className="tray-menu" label={`Another time for “${step.title}”`} tip="Pick another time"
-            trigger={<button type="button" className="quiet-button">Other time</button>}>
-            <Menu.GroupLabel>Another time today</Menu.GroupLabel>
-            {free.filter((minute) => minute !== step.minute).slice(0, 4).map((minute) => (
-              <Menu.Item key={minute} onClick={() => place(clockOf(minute), `at ${clockOf(minute)}`)}>At {clockOf(minute)}, free</Menu.Item>
-            ))}
-            {dayParts.map((part) => <Menu.Item key={part.part} onClick={() => place(part.part, `in the ${part.label.toLowerCase()}`)}>In the {part.label.toLowerCase()}</Menu.Item>)}
-            <Menu.Item onClick={() => place("", "in today's tray")}>Anytime today</Menu.Item>
-          </Picker>
-        )}
+        <OtherTime step={step} />
         {step.proposal && <button className="quiet-button" onClick={() => actions.openConversation(step.proposal!.thread)}>See it</button>}
         <button className="quiet-button" onClick={() => actions.skipStep(step.key)}>Not now</button>
       </div>

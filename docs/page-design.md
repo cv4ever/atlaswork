@@ -132,8 +132,16 @@ adding a new one.
 ```
 
 Today is the day itself (agents-design D75, Carlos's pick of 2026-11-22): the day line, the tasks with no place yet and
-the parts of the day in the main column, the crew's rail beside them, then what's coming. Phones put the crew's rail
-first, then the day line (it scrolls sideways, opening on now), the tray and the parts, the one you're in first.
+the parts of the day in the main column, the crew's rail beside them, then what's coming.
+
+Phones open on the crew instead (agents-design D86, Carlos's pick of 2026-12-05; `src/today/PhoneToday.tsx`): under
+the head, the crew's faces (`.phone-crew`: the attention ring and count on whoever waits on you, a dot for news, a tap
+opens their chat), one card at a time for what waits (`.phone-card`: the agent's flat band, the question in Fraunces,
+its answer and Not now as 44px buttons, Talk it over and Other time under them, "2 of 4" with arrows and a swipe; the
+next card rises 12px once the deck has moved), Next (three task rows, `nextUpOf`) with "The whole day", and Ask Atlas
+held at the screen's foot (`.phone-ask`). The whole day is the page below as phones draw it: the crew's rail first,
+then the day line (it scrolls sideways, opening on now), the tray and the parts, the one you're in first, with "Your
+crew" above the head to go back.
 
 - Head (`.today-hero` in `src/today/TodayHead.tsx`): the greeting as the heading, the full date and one sentence for
   the day (done, to go, carried over; in the evening done and still open), Customize. No band: the day line under it is

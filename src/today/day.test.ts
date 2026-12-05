@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { Brief } from "../brief.ts";
 import type { Agent, Project, Task, Thread, WorkspaceData } from "../model.ts";
 import { placeTasks, moveTasksToDay } from "../workspace/tasks.ts";
-import { atlasLineOf, busySpans, crewStepsOf, freeSlots, planOf, placeSteps, proposalStepsOf, takeSlot, todayDayOf } from "./day.ts";
+import { atlasLineOf, busySpans, crewStepsOf, freeSlots, nextUpOf, planOf, placeSteps, proposalStepsOf, takeSlot, todayDayOf } from "./day.ts";
 import type { TodayBrief } from "./derive.ts";
 
 const day = "2026-11-22";
@@ -100,4 +100,17 @@ test("placing a task puts it on today at its time; moving it to another day leav
   const anytime = placeTasks(data, [{ id: "blood", at: "" }], day).data.tasks[0];
   assert.equal(anytime.at, undefined);
   assert.equal(moveTasksToDay(data, ["blood"], "2026-11-23").data.tasks[0].at, undefined);
+});
+
+test("Next on the phone: the starred one, the late ones, what the morning left open, then the afternoon on, then the tray", () => {
+  const shown = todayDayOf([
+    task("run", day, { at: "08:00" }), task("shop", day, { at: "16:00" }), task("call", day, { at: "evening" }), task("done-intro", day, { at: "13:00", done: true }),
+    task("blood", "2026-11-20"), task("vitamins", day), task("star", day, { at: "18:00" }),
+  ], day);
+  const star = shown.parts.afternoon.find((item) => item.id === "star");
+  const at = (minute: number, count?: number, focus?: Task, asked?: Set<string>) => nextUpOf(shown, focus, day, minute, asked, count).map((item) => item.id);
+  assert.deepEqual(at(15 * 60, 6), ["blood", "run", "shop", "star", "call", "vitamins"], "done tasks never show, the morning's open run comes back first");
+  assert.deepEqual(at(9 * 60, 3), ["blood", "run", "shop"], "in the morning nothing is behind you yet");
+  assert.deepEqual(at(15 * 60, 3, star), ["star", "blood", "run"], "the starred task leads once, without a second row");
+  assert.deepEqual(at(15 * 60, 3, undefined, new Set(["blood"])), ["run", "shop", "star"], "a task a card already asks about isn't repeated");
 });
