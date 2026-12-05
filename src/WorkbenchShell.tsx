@@ -102,6 +102,8 @@ type Props = {
   onCapture: (listen?: boolean) => void;
   /** Opens All chats on what waits on you (holding the phone's Chat). */
   onNeedsYou: () => void;
+  /** Phones: the chat opens on the list of chats (agents-design D87). */
+  onChatList: () => void;
   /** Pins or unpins an open tab (holding it in the phone's Open tabs sheet). */
   onTogglePin: (key: string) => void;
   onFindTabs: () => void;
@@ -113,7 +115,7 @@ type Props = {
 export default function WorkbenchShell({
   ref, layout, onLayoutChange, active, tabs, tabsHidden, pinned, tabLabel, tabKind, onNavigate,
   onCloseTab, onReorderTabs, onTogglePin, profileName, profilePicture, now, onTheme,
-  onSearch, onCapture, onNeedsYou, onFindTabs, children, chat, footer, domains, projects, late, failingRoutines, nextUp, onToggleTask, onNewProject,
+  onSearch, onCapture, onNeedsYou, onChatList, onFindTabs, children, chat, footer, domains, projects, late, failingRoutines, nextUp, onToggleTask, onNewProject,
   onEditDomain, currentDomain, onSelectDomain, statusVisible, chatButton, onPeek, roster, chatThread, onOpenChat, onNewAgent,
 }: Props) {
   const [mobileAgent, setMobileAgent] = useState(false);
@@ -248,7 +250,9 @@ export default function WorkbenchShell({
       <PhoneBar at={phoneAt} active={active} here={{ today: phonePlace("today"), projects: phonePlace("projects") }}
         needs={chatVisible ? 0 : roster.filter((entry) => needsYou(entry.presence)).length} unread={chatVisible ? 0 : chatButton?.unread ?? 0}
         onNavigate={onNavigate} onCapture={onCapture} onNeedsYou={onNeedsYou} onTheme={onTheme}
-        onChat={() => { if (chatButton) morph(() => { onLayoutChange({ agentOpen: true }); setMobileAgent(!chatVisible); }); }} />
+        onChat={() => {
+          if (chatButton) morph(() => { if (!chatVisible) onChatList(); onLayoutChange({ agentOpen: true }); setMobileAgent(!chatVisible); });
+        }} />
       <OpenTabsSheet tabs={tabs} active={active} pinned={pinned} tabLabel={tabLabel} tabKind={tabKind} onNavigate={onNavigate}
         onTogglePin={onTogglePin} onCloseTab={onCloseTab} />
     </div>

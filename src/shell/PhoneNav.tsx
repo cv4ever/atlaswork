@@ -18,12 +18,12 @@ import { ThemeToggle } from "./ThemeToggle.tsx";
 import { Emblem } from "../Emblem.tsx";
 
 /**
- * A phone bar button that does one thing on a tap and another when held for 450 ms, the way a voice note starts in a
- * messaging app. The press must not select anything or open the browser's callout. `onRelease`: the held action waits
- * until the finger lifts and the click a lift may still send has passed, since a light-dismiss popover the action
- * opens would close on that click.
+ * A phone button that does one thing on a tap and another when held for 450 ms, the way a voice note starts in a
+ * messaging app: the bar's Capture and Chat, and a face on the phone's Today (D87). The press must not select anything
+ * or open the browser's callout. `onRelease`: the held action waits until the finger lifts and the click a lift may
+ * still send has passed, since a light-dismiss popover the action opens would close on that click.
  */
-function useHold(onHold: () => void, onTap: () => void, onRelease = false) {
+export function useHold(onHold: () => void, onTap: () => void, onRelease = false) {
   const timer = useRef(0);
   const held = useRef(false);
   const stop = () => window.clearTimeout(timer.current);

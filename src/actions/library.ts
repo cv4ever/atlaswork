@@ -126,7 +126,7 @@ export class LibraryActions extends CrewActions {
     countUsage("capture_sorted");
     this.apply((d) => workspace.markSorted(d, noteId));
     const thread = `agent:${atlasId}`;
-    this.toAtlas(() => {
+    this.toThread(thread, () => {
       this.conversations.attach(thread, noteId);
       void this.conversations.send(thread, "Sort this capture for me: what to do as tasks where they belong, with the days I named, and notes for what's worth keeping.",
         placeName(this.data, homeKey(note)));

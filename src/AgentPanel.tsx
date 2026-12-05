@@ -106,6 +106,8 @@ export default function AgentPanel(props: {
   onRetry: (messageId: string) => void;
   /** The side panel's close; the Chats page closes from its tab bar. */
   onClose?: () => void;
+  /** Phones: back to the list of chats (agents-design D87), in place of the rail of faces. */
+  onList?: () => void;
   onChooseNote: () => void;
   onDetach: () => void;
   onOpenNote: (id: string) => void;
@@ -200,7 +202,8 @@ export default function AgentPanel(props: {
         onPick={onPick} onShowAll={onShowAll} onNewRoom={onNewRoom} />}
       <ChatHeader current={current} threadId={thread.id} switcher={switcher} meta={meta} status={reading ? undefined : status} session={session}
         finding={findable ? { open: !!find } : undefined} details={props.details} canNew={canNew} named={!embedded} onShowWaiting={showWaiting}
-        onFind={() => (find ? setFind(null) : openFind())} onNewSession={thinking ? undefined : onNewSession} onExpand={onExpand} onClose={onClose} />
+        onFind={() => (find ? setFind(null) : openFind())} onNewSession={thinking ? undefined : onNewSession} onExpand={onExpand} onClose={onClose}
+        onList={props.onList} />
       {find && <FindBar find={find} found={found} current={findIndex} onFind={setFind} onEscape={() => { setFind(null); composer.current?.focus(); }} />}
       <div className="agent-transcript" ref={transcript} aria-live="polite" aria-relevant="additions">
         {folded && <div className="chat-previous"><button type="button" onClick={() => onRead(folded.start)}>

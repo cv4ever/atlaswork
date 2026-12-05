@@ -170,6 +170,7 @@ export function ChatPanel({ where }: { where: "side" | "page" }) {
       onHandOff={signedIn && !live.offline ? (text) => conversations.send(threadId, text, activeProject?.title ?? selected, true) : undefined}
       onRetry={(messageId) => { void conversations.retry(threadId, messageId); }}
       onClose={page ? undefined : actions.closePanel}
+      onList={page ? undefined : () => actions.setUi({ phoneChats: true })}
       onExpand={page ? undefined : actions.expandChat}
       onChooseNote={() => actions.openSearch("context")}
       onDetach={() => conversations.attach(threadId, null)}

@@ -6,15 +6,18 @@
 // tray, parts, Coming up, widgets) is one tap away. Larger screens never show any of it (today.css).
 import { useRef, useState } from "react";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
-import { ArrowUp, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, MessageCircle } from "lucide-react";
+import { ArrowUp, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, MessageCircle, Mic, X } from "lucide-react";
 import { needsYou } from "../agents.ts";
-import { useApp, useView } from "../appContext.ts";
+import { useApp, useUi, useView } from "../appContext.ts";
 import { usePortraitSrc } from "../crewStyle.ts";
 import { isClock } from "../dates.ts";
+import { canDictate, useDictation } from "../dictation.ts";
 import type { Agent } from "../model.ts";
 import { atlasId } from "../model.ts";
 import { TaskRows } from "../pageGrid/TaskRows.tsx";
 import { Tip } from "../Popups.tsx";
+import { useHold } from "../shell/PhoneNav.tsx";
+import type { RosterEntry } from "../view.ts";
 import { skyAt } from "../sky.ts";
 import { atlasLineOf, clockOf, dayParts, lineShare, minuteNow, minuteOf, nextUpOf, placedAt, ribbonLanes } from "./day.ts";
 import { MoonFace, SunFace } from "./TodayHead.tsx";
@@ -35,28 +38,38 @@ const swipeDistance = 56;
 /** Marks on the day ribbon closer than this many minutes would touch at a phone's width (14px of about 330px for 16 hours). */
 const laneGap = 45;
 
-/** The crew as faces, whoever waits on you first, then whoever has news; a tap opens that agent's chat. */
-function CrewFaces() {
+/** One face in the crew row: a tap opens its chat; holding it points Today's Ask field at that agent (Carlos's A3). */
+function CrewFace({ entry, aimed }: { entry: RosterEntry; aimed: boolean }) {
   const portraitSrc = usePortraitSrc();
   const { actions } = useApp();
+  const hold = useHold(() => {
+    actions.setUi({ askTo: entry.agent.id });
+    document.querySelector<HTMLInputElement>(".phone-ask input")?.focus();
+  }, () => actions.chatWith(entry.thread), true);
+  const waiting = needsYou(entry.presence) ? entry.presence.kind === "approval" ? entry.presence.count : 1 : 0;
+  const label = waiting ? `${entry.agent.name}, ${waiting} waiting on you` : entry.unread ? `${entry.agent.name}, ${entry.unread} unread` : entry.agent.name;
+  return (
+    <li>
+      <Tip label={`${label}. Hold to ask ${entry.agent.name}`}>
+        <button className="phone-crew-face" data-agent={entry.agent.id} data-wait={waiting > 0 || undefined} data-news={!waiting && entry.unread > 0 || undefined}
+          data-aimed={aimed || undefined} aria-label={label} {...hold}>
+          <img src={portraitSrc(entry.agent)} alt="" />
+          <span aria-hidden="true">{entry.agent.name}</span>
+          {waiting > 0 && <b className="phone-crew-count" aria-hidden="true">{waiting}</b>}
+        </button>
+      </Tip>
+    </li>
+  );
+}
+
+/** The crew as faces, whoever waits on you first, then whoever has news. */
+function CrewFaces() {
   const roster = useView((view) => view.chat.roster);
-  const rank = (entry: (typeof roster)[number]) => needsYou(entry.presence) ? 2 : entry.unread ? 1 : 0;
+  const askTo = useUi((ui) => ui.askTo);
+  const rank = (entry: RosterEntry) => needsYou(entry.presence) ? 2 : entry.unread ? 1 : 0;
   return (
     <ul className="phone-crew" aria-label="Your crew">
-      {[...roster].sort((a, b) => rank(b) - rank(a)).map((entry) => {
-        const waiting = needsYou(entry.presence) ? entry.presence.kind === "approval" ? entry.presence.count : 1 : 0;
-        const label = waiting ? `${entry.agent.name}, ${waiting} waiting on you` : entry.unread ? `${entry.agent.name}, ${entry.unread} unread` : entry.agent.name;
-        return (
-          <li key={entry.agent.id}>
-            <button className="phone-crew-face" data-agent={entry.agent.id} data-wait={waiting > 0 || undefined} data-news={!waiting && entry.unread > 0 || undefined}
-              aria-label={label} onClick={() => actions.chatWith(entry.thread)}>
-              <img src={portraitSrc(entry.agent)} alt="" />
-              <span aria-hidden="true">{entry.agent.name}</span>
-              {waiting > 0 && <b className="phone-crew-count" aria-hidden="true">{waiting}</b>}
-            </button>
-          </li>
-        );
-      })}
+      {[...roster].sort((a, b) => rank(b) - rank(a)).map((entry) => <CrewFace key={entry.agent.id} entry={entry} aimed={askTo === entry.agent.id} />)}
     </ul>
   );
 }
@@ -135,6 +148,9 @@ function CrewDeck({ jump }: { jump: { key: string; n: number } | null }) {
   const [moved, setMoved] = useState(false);
   const start = useRef<number | null>(null);
   const [jumped, setJumped] = useState(0);
+  // The most cards this visit showed at once, and since when: answering them all earns one moment (Carlos's W2).
+  const [peak, setPeak] = useState({ cards: 0, since: 0 });
+  const shown = useView((view) => view.todayDay);
   const news = briefs.filter((entries) => !steps.some((step) => step.agent.id === entries[0].brief.agent.id));
   const cards: Card[] = [
     // The first morning's question leads until it's answered or put off (agents-design D35, D87).
@@ -161,14 +177,32 @@ function CrewDeck({ jump }: { jump: { key: string; n: number } | null }) {
       return {
         key: `brief-${brief.agent.id}`, agent: brief.agent, label: entries[0].label, title: brief.title, why: brief.line,
         main: <button className="primary-button" onClick={() => actions.actOnBrief(brief.action)}>{brief.action.label}</button>,
+        skip: () => actions.setBriefState(entries[0].place, { dismissed: brief.key }),
         talk: `agent:${brief.agent.id}`, talkLabel: "Talk it over",
       };
     }),
   ];
+  if (cards.length > peak.cards) setPeak({ cards: cards.length, since: peak.cards ? peak.since : now });
   if (jump && jump.n !== jumped) {
     setJumped(jump.n);
     const found = cards.findIndex((card) => card.key === jump.key);
     if (found >= 0) { setIndex(found); setMoved(true); }
+  }
+  if (!cards.length && peak.cards) {
+    // Everything answered: one moment, seeds falling once around Atlas's bubble, then what's next.
+    const minutes = Math.round((now - peak.since) / 60_000);
+    const nowMinute = minuteNow(now);
+    const next = dayParts.flatMap((part) => shown.parts[part.part])
+      .map((task) => ({ task, at: minuteOf(placedAt(task, today)) })).find(({ task, at }) => !task.done && at !== null && at >= nowMinute);
+    return (
+      <section className="phone-card phone-done" aria-label="All answered">
+        <SpeechTail agentId={atlasId} />
+        <span className="phone-done-seeds" aria-hidden="true">{Array.from({ length: 7 }, (_, seed) => <i key={seed} style={{ "--seed": seed } as CSSProperties} />)}</span>
+        <h2>That's everything. Nicely done.</h2>
+        <p>{peak.cards} {peak.cards === 1 ? "answer" : "answers"} {minutes < 1 ? "in under a minute" : `in ${minutes} minute${minutes === 1 ? "" : "s"}`}.
+          {next && <> Next: <button className="text-button" onClick={() => actions.editTask(next.task)}>{next.task.title}</button> at {clockOf(next.at!)}.</>}</p>
+      </section>
+    );
   }
   if (!cards.length) {
     const line = atlasLineOf(open, focus, steps, today, minuteNow(now));
@@ -273,18 +307,49 @@ export function PhoneBack() {
   );
 }
 
-/** Ask Atlas from Today: the words go to his chat, which opens to show the reply. Stays at the foot while you scroll. */
+/**
+ * Ask from Today: the words go to Atlas, or to the agent whose face you held (a chip with × to go back to Atlas), and
+ * that chat opens to show the reply. The microphone fills the field as you speak (Carlos's A2), where the browser
+ * recognises speech. Stays at the foot while you scroll.
+ */
 export function PhoneAsk() {
   const portraitSrc = usePortraitSrc();
   const { actions } = useApp();
-  const atlas = useView((view) => view.data.agents.find((agent) => agent.id === atlasId));
+  const askTo = useUi((ui) => ui.askTo);
+  const agents = useView((view) => view.data.agents);
   const [text, setText] = useState("");
-  const name = atlas?.name ?? "Atlas";
+  const spokenAfter = useRef("");
+  const dictation = useDictation((heard) => setText(spokenAfter.current + heard));
+  const listening = dictation.state === "listening";
+  const atlas = agents.find((agent) => agent.id === atlasId);
+  const aimed = askTo ? agents.find((agent) => agent.id === askTo) : undefined;
+  const to = aimed ?? atlas;
+  const name = to?.name ?? "Atlas";
+  const trouble = dictation.state === "blocked" ? "The microphone is blocked. Allow it for this site in the browser's settings."
+    : dictation.state === "failed" ? "The browser's speech service didn't answer. Try again, or type it." : "";
   return (
-    <form className="phone-ask" onSubmit={(event) => { event.preventDefault(); actions.askAtlas(text); setText(""); }}>
-      {atlas && <img src={portraitSrc(atlas)} alt="" />}
-      <input value={text} onChange={(event) => setText(event.target.value)} placeholder={`Ask ${name}, or tap a face`} aria-label={`Ask ${name}`} enterKeyHint="send" />
-      <Tip label="Send"><button type="submit" className="icon-button" aria-label="Send" disabled={!text.trim()}><ArrowUp size={18} /></button></Tip>
+    <form className="phone-ask" data-listening={listening || undefined} onSubmit={(event) => {
+      event.preventDefault();
+      dictation.stop();
+      actions.askAgent(to?.id ?? atlasId, text);
+      setText("");
+    }}>
+      {aimed ? (
+        <Tip label={`Ask ${atlas?.name ?? "Atlas"} instead`}><button type="button" className="phone-ask-to" aria-label={`Asking ${aimed.name}. Ask ${atlas?.name ?? "Atlas"} instead`}
+          onClick={() => actions.setUi({ askTo: null })}><img src={portraitSrc(aimed)} alt="" />{aimed.name}<X size={12} aria-hidden="true" /></button></Tip>
+      ) : atlas && <img src={portraitSrc(atlas)} alt="" />}
+      <input value={text} onChange={(event) => { dictation.stop(); setText(event.target.value); }} enterKeyHint="send" aria-label={`Ask ${name}`}
+        placeholder={listening ? "Listening…" : aimed ? `Ask ${name}` : "Ask, or hold a face"} />
+      {canDictate && (
+        <Tip label={listening ? "Stop listening" : "Speak"}><button type="button" className="icon-button phone-ask-mic" aria-pressed={listening}
+          aria-label={listening ? "Stop listening" : "Speak"} onClick={() => {
+            if (listening) return dictation.stop();
+            spokenAfter.current = text.trim() ? `${text.trimEnd()} ` : "";
+            dictation.start();
+          }}><Mic size={18} /></button></Tip>
+      )}
+      <Tip label="Send"><button type="submit" className="icon-button phone-ask-send" aria-label="Send" disabled={!text.trim()}><ArrowUp size={18} /></button></Tip>
+      {trouble && <p className="phone-ask-trouble" role="alert">{trouble}</p>}
     </form>
   );
 }

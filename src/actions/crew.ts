@@ -41,7 +41,7 @@ export class CrewActions extends RecordActions {
     if (!text.trim()) return;
     this.ui.set({ agentDraft: null });
     const thread = `agent:${atlasId}`;
-    this.toAtlas(() => {
+    this.toThread(thread, () => {
       this.conversations.newSession(thread);
       void this.conversations.send(thread, `${agentRequestPrefix}${text.trim()}`, "");
     }, "Atlas is finishing a reply. Your request goes to him right after.");

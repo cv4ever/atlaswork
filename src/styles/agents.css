@@ -391,20 +391,23 @@ button.message-choice:hover { translate: 0 -1px; border-color: var(--accent); co
 .agent-card-new { justify-content: center; border-style: dashed; background: transparent; }
 .agent-card-new .agent-card-portrait { border-radius: 50%; background: var(--recessed); color: var(--muted); transition: rotate var(--motion-settle) var(--ease-settle); }
 .agent-card-new:hover .agent-card-portrait { rotate: 90deg; color: var(--accent-ink); }
-/* Phones give the conversation the height. The rail becomes a row of faces across the top, All chats and Start a room at
-   its end, and the name is one short line without its underline; the starters keep to one row that scrolls sideways
-   (they fade at the edge to say so). While the keyboard is up (`data-keyboard` on the shell), the row of faces and the
-   starters step aside, leaving the name, the transcript and what you type. */
+/* Phones give the conversation the height. The rail gives way to the list of chats (agents-design D87): the header leads
+   with a back arrow and the faces of who's here, which opens the list, and the name is one short line without its
+   underline; the starters keep to one row that scrolls sideways (they fade at the edge to say so). While the keyboard
+   is up (`data-keyboard` on the shell), the starters step aside, leaving the name, the transcript and what you type. */
+.agent-list-back { display: none; }
 @media (max-width: 760px) {
-  .agent-panel .chat-strip { --rail: var(--panel); flex-direction: row; width: auto; padding: 6px 10px; gap: 6px; overflow: auto hidden;
-    border-left: 0; border-bottom: 1px solid var(--line); }
-  .agent-panel .strip-rule { width: 1px; height: 24px; margin: 0 2px; }
-  .agent-panel .chat-list { margin: 0; }
-  .agent-panel .agent-header { align-items: center; padding: 8px 10px 8px 16px; }
+  .agent-panel .chat-strip { display: none; }
+  /* Back to the list, the name and the actions share the header's first row; the topic and status run under them. */
+  .agent-panel .agent-header:has(.agent-list-back) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .agent-panel .agent-list-back { display: inline-flex; grid-column: 1; grid-row: 1; align-items: center; gap: 2px; min-height: 40px; margin-right: 8px; color: var(--secondary); }
+  .agent-panel .agent-header:has(.agent-list-back) .agent-title > strong { grid-column: 2; align-self: center; }
+  .agent-panel .agent-header:has(.agent-list-back) .agent-header-actions { grid-column: 3; }
+  .agent-panel .agent-header { align-items: center; padding: 8px 10px 8px 12px; }
   .agent-panel .agent-squiggle { display: none; }
   .agent-panel .agent-title strong { font-size: var(--text-xl); }
   .agent-panel .starter-chips { flex-wrap: nowrap; margin-inline: -10px; padding-inline: 10px; overflow-x: auto; scrollbar-width: none;
     mask-image: linear-gradient(to right, transparent, #000 10px, #000 calc(100% - 28px), transparent); }
   .agent-panel .starter-chips button { flex: none; }
-  .workbench[data-keyboard] .agent-panel :is(.chat-strip, .starter-chips) { display: none; }
+  .workbench[data-keyboard] .agent-panel .starter-chips { display: none; }
 }

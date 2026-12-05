@@ -1,7 +1,6 @@
 // What chat's buttons do through the Room: opening a conversation in the panel or as the page, rooms, attaching a
 // note, a question for another agent (D50), memories (D49) and handing something to Atlas.
 import { ActionCore } from "./core.ts";
-import { atlasId } from "../model.ts";
 import { countUsage } from "../usage.ts";
 import { morph } from "../morph.ts";
 import * as workspace from "../workspace.ts";
@@ -34,10 +33,12 @@ export class ChatActions extends ActionCore {
     if (this.session.view === "chats") return;
     morph(() => this.shell.current?.showChat());
   };
-  /** Opens a conversation in the panel and keeps it there while you stay in this place; on the Chats page, as its tab. */
+  /** Opens a conversation in the panel and keeps it there while you stay in this place; on the Chats page, as its tab.
+   *  On a phone it shows that conversation rather than the list of chats (D87). */
   chatWith = (id: string) => {
     if (this.session.view === "chats") return this.openConversation(id);
     this.conversations.pickChat(id);
+    this.ui.set({ phoneChats: false });
     this.showAtlas();
   };
   /** Opens a conversation on the Chats page (D27) as a tab: from the roster, the picker, history, or moved out of the side panel. */
@@ -123,17 +124,20 @@ export class ChatActions extends ActionCore {
   forgetMemory = (id: string) => {
     if (this.apply((d) => workspace.forgetMemory(d, id))?.changes.deletedMemoryIds) countUsage("memory_forgotten");
   };
-  /** The phone Today's ask field (agents-design D87): your words go to Atlas, whose chat opens to show his reply. */
-  askAtlas = (text: string) => {
+  /** The phone Today's ask field (agents-design D87): your words go to Atlas, or to the agent whose face you held,
+   *  whose chat opens to show the reply. */
+  askAgent = (agentId: string, text: string) => {
     if (!text.trim()) return;
-    this.toAtlas(() => { void this.conversations.send(`agent:${atlasId}`, text.trim(), ""); }, "Atlas is finishing a reply. Your question goes to him right after.");
+    const thread = `agent:${agentId}`;
+    const name = this.shown.data.agents.find((agent) => agent.id === agentId)?.name ?? "They";
+    this.ui.set({ askTo: null });
+    this.toThread(thread, () => { void this.conversations.send(thread, text.trim(), ""); }, `${name} is finishing a reply. Your question goes right after.`);
   };
   /**
-   * Atlas may be mid-reply in his thread (a morning check-in runs as the app opens, which is when a phone capture
-   * arrives), and a busy thread takes no new message, so the request waits for him and goes the moment he's done.
+   * An agent may be mid-reply in its thread (Atlas's morning check-in runs as the app opens, which is when a phone
+   * capture arrives), and a busy thread takes no new message, so the request waits for it and goes the moment it's done.
    */
-  protected toAtlas(ask: () => void, waiting: string) {
-    const thread = `agent:${atlasId}`;
+  protected toThread(thread: string, ask: () => void, waiting: string) {
     this.chatWith(thread);
     if (!this.conversations.getSnapshot().thinking[thread]) return ask();
     this.toast(waiting);

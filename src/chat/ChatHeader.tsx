@@ -4,7 +4,8 @@
 // side panel New conversation, Open as a page and Close; on the Chats page (`named` off, the tab above names the chat)
 // Find, New conversation and About, while the page's own controls (side panel, close) sit at the tab bar's end.
 import type { CSSProperties, ReactNode } from "react";
-import { Info, Maximize2, Search, SquarePen, X } from "lucide-react";
+import { ChevronLeft, Info, Maximize2, Search, SquarePen, X } from "lucide-react";
+import { AvatarStack } from "../AvatarStack.tsx";
 import { Tip } from "../Popups.tsx";
 import type { ChatEntry } from "../view.ts";
 import type { SessionInfo } from "./sessionInfo.ts";
@@ -12,7 +13,7 @@ import type { SessionInfo } from "./sessionInfo.ts";
 type Status = { kind: string; text: string };
 
 export function ChatHeader({ current, threadId, switcher, meta, status, session, finding, details, canNew, named = true, onShowWaiting, onFind,
-  onNewSession, onExpand, onClose }: {
+  onNewSession, onExpand, onClose, onList }: {
   current: ChatEntry; threadId: string;
   /** The conversation switcher, titled by the conversation on screen. */
   switcher: ReactNode;
@@ -30,6 +31,8 @@ export function ChatHeader({ current, threadId, switcher, meta, status, session,
   onShowWaiting: () => void; onFind: () => void; onNewSession?: () => void; onExpand?: () => void;
   /** The side panel's close; the Chats page closes from its tab bar. */
   onClose?: () => void;
+  /** Phones: back to the list of chats, with the faces of who's here (agents-design D87); hidden on larger screens. */
+  onList?: () => void;
 }) {
   // The status line only carries something to act on; the role and last reply sit in the meta line and tooltips.
   const actionable = status && status.kind !== "idle" ? status : undefined;
@@ -38,6 +41,8 @@ export function ChatHeader({ current, threadId, switcher, meta, status, session,
   const newLabel = freshReason ? `New conversation, recommended: ${freshReason}` : "New conversation";
   return (
     <header className="agent-header" data-compact={!named || undefined} key={threadId} style={{ "--hue": current.hue } as CSSProperties}>
+      {onList && <Tip label="All chats"><button className="agent-list-back" aria-label="All chats" onClick={onList}>
+        <ChevronLeft size={18} /><AvatarStack agents={current.agents} size={32} /></button></Tip>}
       <span className="agent-title">
         {named && <>
           <strong title={`${current.label} · ${current.detail}`}>{current.label}</strong>

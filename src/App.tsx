@@ -4,7 +4,7 @@
 // UI store it draws, so a click redraws what changed and nothing else (docs/adr/0002).
 import { Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { BookOpen, FileText } from "lucide-react";
-import { AppContext, useApp, useView } from "./appContext.ts";
+import { AppContext, useApp, useUi, useView } from "./appContext.ts";
 import { createAppServices } from "./appServices.ts";
 import { useOutbox, useShortcuts } from "./appEffects.ts";
 import AppDialogs from "./AppDialogs.tsx";
@@ -12,6 +12,7 @@ import type { AgentEngine } from "./atlas.ts";
 import { defaultQuiet, reconcilePerson, seenEveryMs } from "./away.ts";
 import type { Away } from "./away.ts";
 import { ChatPanel, ChatsPage } from "./ChatViews.tsx";
+import { PhoneChats } from "./chat/PhoneChats.tsx";
 import { browseShared, mySharedAgents } from "./community.ts";
 import { calendarOffered, connections, takeConnectedReturn } from "./connections.ts";
 import { isAnswering } from "./jobs.ts";
@@ -93,7 +94,9 @@ const PageArea = memo(function PageArea() {
 
 const SidePanel = memo(function SidePanel() {
   const view = useView((shown) => shown.session.view);
-  return view === "chats" ? null : <ChatPanel where="side" />;
+  // A phone's Chat opens on the list of chats (agents-design D87); a row, a face or Ask opens one conversation.
+  const listing = useUi((state) => state.phoneChats);
+  return view === "chats" ? null : listing ? <PhoneChats /> : <ChatPanel where="side" />;
 });
 const Footer = memo(StatusBar);
 const Peek = memo(ResourcePeek);
@@ -304,6 +307,7 @@ function Screen() {
       onSearch={() => actions.openSearch("search")}
       onCapture={(listen) => actions.openCapture(undefined, false, listen)}
       onNeedsYou={actions.openNeedsYou}
+      onChatList={() => actions.setUi({ phoneChats: true })}
       onFindTabs={() => actions.openSearch("tabs")}
       chat={<SidePanel />}
       footer={<Footer />}

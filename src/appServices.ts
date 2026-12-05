@@ -66,7 +66,7 @@ export function createAppServices({ store, engine, sessions, history, signedIn =
     modal: null, settingsTab: "you", query: "", capture: null, peek: null, topicDraft: null, keepSheet: null, editingTask: null,
     domainDraft: null, projectForm: null, agentDraft: null, teamForm: null, roomDraft: null, confirming: null, toast: "", toastAction: null,
     logbookWho: "", logbookShow: "all", logbookLimit: 120, jump: null, compose: 0, pickChats: false, routineOpen: null, allBriefs: false, planning: false,
-    phoneDay: false, dayEvents: { day: "", events: [] },
+    phoneDay: false, phoneChats: false, askTo: null, dayEvents: { day: "", events: [] },
     reopenOnboarding: new URLSearchParams(location.search).has("onboarding"), firstMorningStart: null,
     lastBackup: stored("atlaswork.last-backup"), backupSnooze: stored("atlaswork.backup-snooze"),
     persisted: null, sharedIds: [], community: [], online: navigator.onLine, now: Date.now(), runAway: null, quietHours: null, pushState: null,

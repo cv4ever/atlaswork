@@ -84,6 +84,10 @@ export type UiState = {
   planning: boolean;
   /** Phones: whether Today shows the whole day (the day line, tray, parts, Coming up and widgets) instead of the crew first (agents-design D87). */
   phoneDay: boolean;
+  /** Phones: whether the chat shows the list of chats instead of one conversation (agents-design D87, Carlos's C1). */
+  phoneChats: boolean;
+  /** Phones: the agent Today's Ask field speaks to after you held its face; null asks Atlas (agents-design D87). */
+  askTo: string | null;
   /** Today's calendar events for the day line (agents-design D75), read from the connector and kept only in memory. */
   dayEvents: { day: string; events: DayEvent[] };
   /** `?onboarding` reopens the first-run flow over any workspace; its picks are safe to repeat. */
