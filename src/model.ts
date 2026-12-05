@@ -252,6 +252,8 @@ export type Proposal = {
     done?: { exit: number | null; output: string; ms: number; stopped?: true };
     failed?: string;
     asked?: string;
+    /** Its agent was handed what it printed (`reads` on that message, D86 slice 2), so it reads it once. */
+    read?: true;
   };
 };
 
@@ -387,6 +389,11 @@ export type ChatMessage = {
   answers?: string;
   /** The Ask whose answer this follows up: the asker finishing the job with its own places (D50). */
   followsUp?: string;
+  /**
+   * The command (its proposal's id) whose output this message hands its agent (D86 slice 2): written by the app, not
+   * you, so the chat draws it as one quiet line, and the agent's answer follows it.
+   */
+  reads?: string;
   /** What the agent remembered from your message (agents-design D49), each with Undo. */
   remembered?: Remembered[];
   /** Where things are on a computer that the reply offered to remember (D80), each with Keep and Not this. */
@@ -469,6 +476,11 @@ export type Agent = {
   /** How hard their model thinks instead of the account's setting (D44), on providers that take it. */
   effort?: Effort;
   archived?: boolean;
+  /**
+   * Which of the account's computers they work on (D86 slice 2): a computer's id, or "none" for no computer at all.
+   * Absent, any computer: where the files are, else the first that's on. A chat may choose otherwise (`chatModel.ts`).
+   */
+  worksOn?: string;
   /** Where they worked when archived, so restoring can put them back. */
   restore?: Places;
   /** What they may do with each connection (agents-design D83), set in Settings → Connections; see `calendarAccess`. */

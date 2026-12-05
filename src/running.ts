@@ -92,3 +92,30 @@ export const createRunAsk = (agent: (body: string) => Promise<Response>) => asyn
   if (response.ok && records) return records;
   throw new Error(typeof answer?.error === "string" ? answer.error : "Couldn't reach your account. Try again.");
 };
+
+/** What a request holds (4,000 characters, `limits.request`) less the words around the output. */
+const readRoom = 3_600;
+
+/**
+ * What its agent is handed once a command ran (D86 slice 2): how it ended and what it printed, the start and the end
+ * when it's long, with what to do next. It goes as a message the app writes, so the chat's history carries it.
+ */
+export function runReadRequest(run: NonNullable<Proposal["run"]>): string {
+  const done = run.done!;
+  const room = readRoom - run.command.length - run.computer.name.length;
+  const output = done.output.length <= room ? done.output
+    : `${done.output.slice(0, room / 2)}\n… (${done.output.length - room} characters left out) …\n${done.output.slice(-room / 2)}`;
+  const ended = done.stopped ? "was stopped after 2 minutes" : `ended with exit code ${done.exit ?? "unknown"}`;
+  return `The command \`${run.command}\` you proposed ran on ${run.computer.name} and ${ended}. It printed:\n\`\`\`\n${output || "(nothing)"}\n\`\`\`\n`
+    + "Tell me in a few plain words what this means for what I asked. If another command would help, propose it.";
+}
+
+/**
+ * The command on `message` whose output its agent hasn't read yet, once it ran: one per command, never one the chat
+ * already handed over.
+ */
+export function unreadRun(thread: Thread, messageId: string): (Proposal & { run: Run }) | undefined {
+  const proposal = thread.messages.find((message) => message.id === messageId)?.proposal;
+  return proposal?.run?.done && !proposal.run.read && !thread.messages.some((message) => message.reads === proposal.id)
+    ? proposal as Proposal & { run: Run } : undefined;
+}

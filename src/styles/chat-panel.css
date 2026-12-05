@@ -277,6 +277,11 @@ button.source-chip:hover, button.source-chip[aria-expanded="true"] { border-colo
   background: var(--accent);
   color: var(--on-accent);
 }
+/* A command's output the app handed its agent (D86 slice 2): one quiet line under the card, not a bubble of yours. */
+.chat-message.user.reads { margin-left: 0; }
+.chat-message.user > p.message-reads { display: flex; align-items: center; gap: 6px; width: auto; margin: 0; padding: 0; background: none;
+  font-size: var(--text-xs); color: var(--muted); }
+.message-reads code { font-size: var(--text-xs); color: var(--secondary); }
 /* Agents a message of yours asked who never answered it (D28): who, why, the fix if there is one, and Retry. */
 .message-unanswered { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 8px; margin-top: 6px; font-size: var(--text-xs); color: var(--muted); }
 /* Why it failed, as the engine said it, under the line saying who didn't answer. */
@@ -717,3 +722,6 @@ img.vendor-mark { width: 12px; height: 12px; }
   line-height: 1.6;
   margin-bottom: 8px;
 }
+/* Where an agent works (D86 slice 2): a dot per computer, filled while it's on. */
+.works-on-dot { flex: none; width: 8px; height: 8px; margin: 0 2px; border-radius: 50%; background: var(--line-strong); }
+.works-on-dot[data-on] { background: var(--accent); }

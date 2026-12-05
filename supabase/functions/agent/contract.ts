@@ -143,8 +143,9 @@ export type Snapshot = {
 /**
  * Where a chat reply lands. `here` says it was asked in one of the account's computers' own desktop window (D78): the
  * computer and that window's key for this start of the app, which its helper and app check before showing a file there.
+ * `on` is where the agent works (D86 slice 2): one of the account's computers by id, or "none"; absent, any of them.
  */
-export type Land = { thread: string; message: string; agent: string; zone: string; background?: true; here?: { computer: string; key: string } };
+export type Land = { thread: string; message: string; agent: string; zone: string; background?: true; here?: { computer: string; key: string }; on?: string };
 
 /** A memory as the agent reads it; `id` is short (m1, m2), for `remember`'s `replaces`. */
 export type Recalled = { id: string; text: string; place: string };

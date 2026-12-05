@@ -61,6 +61,7 @@ export function createConversations(workbench: Workbench, engine: RoomEngine, of
     markRead: (threadId) => threads.markRead(core, threadId),
     send: (threadId, text, from, background) => replies.send(core, threadId, text, from, undefined, background),
     retry: (threadId, messageId) => replies.retry(core, threadId, messageId),
+    readRun: (threadId, messageId) => replies.readRun(core, threadId, messageId),
     requestFreshProposal: (threadId, proposalId) => replies.requestFreshProposal(core, threadId, proposalId),
     actOnProposal: (threadId, proposalId, action, amended) => threads.actOnProposal(core, threadId, proposalId, action, amended),
     actOnAsk: (threadId, askId, action, question) => replies.actOnAsk(core, threadId, askId, action, question),

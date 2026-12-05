@@ -294,9 +294,12 @@ async function ranOn(user: string, worker: string, job: { id: string; thread_id:
   }
 }
 
-/** The account's computers with commands on (D86), which a command may name, when this request offers `run_command`. */
-const runnable = async (user: string, snapshot: Snapshot) => snapshot.commands.some((command) => command.name === "run_command")
-  ? (await computersOf(user, "&commands=is.true")).map(({ id, name }) => ({ id, name })) : [];
+/**
+ * The account's computers with commands on (D86), which a command may name, when this request offers `run_command`:
+ * only the one the agent works on when the chat chose one, none when it chose none (D86 slice 2).
+ */
+const runnable = async (user: string, snapshot: Snapshot) => snapshot.commands.some((command) => command.name === "run_command") && snapshot.land?.on !== "none"
+  ? (await computersOf(user, "&commands=is.true")).filter(({ id }) => !snapshot.land?.on || id === snapshot.land.on).map(({ id, name }) => ({ id, name })) : [];
 
 /** "Test" in Settings or an agent's Profile: proves the stored key, address and model answer, without any workspace content. */
 async function testOwnModel(userId: string, choice: Pick<Snapshot, "model" | "effort">) {
@@ -526,9 +529,11 @@ async function computersOf(user: string, filter = ""): Promise<{ id: string; nam
  * Asks `user`'s computers with search on other than `asker` for their part of a search (D84), all at once: each that
  * asked for work in the last `searchLimits.seen` gets an ask, which it claims with `computer_poll` and answers from its
  * index (`answer_search`, migration `20261125190000_computer_searches.sql`); one still silent after `searchLimits.wait`
- * is late, one not seen is off. The asks go once it's over, so a query and what it found stay only that long.
+ * is late, one not seen is off. The asks go once it's over, so a query and what it found stay only that long. A chat
+ * that keeps its agent on one computer (`kept`, the job's `land.on`, D86 slice 2) asks no other.
  */
-async function searchOthers(user: string, asker: string, query: string): Promise<Part[]> {
+async function searchOthers(user: string, asker: string, query: string, kept?: string): Promise<Part[]> {
+  if (kept) return [];
   const key = env("SUPABASE_SERVICE_ROLE_KEY");
   const headers = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
   const others = await computersOf(user, `&search=is.true&id=neq.${encodeURIComponent(asker)}`);
@@ -622,7 +627,7 @@ async function computerAsk(token: string, text: string) {
   if (calls === null) return refuse(409, "This computer doesn't hold that job.");
   if (calls > callsPerJob) return refuse(429, "It took more steps than one job may.");
   // A search on the computer running the reply asks the others too (D84).
-  if ("search" in ask) return json({ parts: await searchOthers(computer.user, computer.id, ask.search) });
+  if ("search" in ask) return json({ parts: await searchOthers(computer.user, computer.id, ask.search, land.on) });
   if ("outside" in ask) {
     const { outside } = await withCalendar(snapshot, () =>
       calendarFor(rpc, computer.user, env("CONNECTOR_KEY"), google, { zone: snapshot.zone ?? land.zone ?? "UTC", today: snapshot.today, calendars: snapshot.calendars }));
@@ -678,19 +683,23 @@ Deno.serve(async (request) => {
   // A reply or hand-off whose agent may read files may search one of the account's computers (D78), which only this
   // sets: its job may move there, so this device's image notes stay out, as beside a computer's folders. A resumed leg
   // searches none; its job never moved.
-  const searching = snapshot.land && !claims && kept.tools.includes("search_computer")
-    ? await computersOf(user.id, "&search=is.true").catch((cause) => { console.warn(`computers: ${String(cause).slice(0, 120)}`); return []; })
+  // Where the agent works (D86 slice 2): the chat's computer alone, or none at all; absent, any of them.
+  const on = snapshot.land?.on;
+  const searching = snapshot.land && !claims && kept.tools.includes("search_computer") && on !== "none"
+    ? (await computersOf(user.id, "&search=is.true").catch((cause) => { console.warn(`computers: ${String(cause).slice(0, 120)}`); return []; }))
+      .filter((computer) => !on || computer.id === on)
     : [];
   const search = searchedComputer(kept, searching);
   // Tidying (D79) only where that computer has it on.
   const tidies = !!search && searching.some((computer) => computer.id === search.id && computer.tidy === true);
   // Where a job runs (D84) is the function's to say: one a browser sends is dropped.
   const placed: Snapshot = withTidy(search ? { ...kept, search, at: undefined, images: undefined } : { ...kept, search: undefined, at: undefined }, tidies);
-  // Commands (D86) only for the account's computers with them on, by name.
+  // Commands (D86) only for the account's computers with them on, by name; a chat that works on no computer drops
+  // them without the agent hearing they're off.
   const unpaused = withRuns(placed, (await runnable(user.id, placed).catch((cause) => {
     console.warn(`computers: ${String(cause).slice(0, 120)}`);
     return [];
-  })).map((computer) => computer.name));
+  })).map((computer) => computer.name), on === "none");
   const admitted = claims ? await admission.resume(user.id, claims.nonce) : await admission.admit(user.id, background ? "background" : "reply");
   if ("error" in admitted) return refuse(admitted.status, admitted.error);
   // Every chat reply and hand-off is a job (D76), stored with what it was asked and claimed by this run. A leg that

@@ -108,6 +108,10 @@ export function promptParts(snapshot: Snapshot, texts: PromptTexts = { rules: gr
     snapshot.search && !snapshot.commands.some((command) => command.name === "tidy_files") && line("workspace", "noTidy", { computer: snapshot.search.name }),
     // Without run_command (D86: no computer has commands on), it says it can't rather than pretend it will.
     snapshot.noRuns && line("workspace", "noRuns", {}),
+    // The chat keeps this agent off the person's computers (D86 slice 2).
+    snapshot.land?.on === "none" && line("workspace", "noComputer", {}),
+    // The chat keeps this agent on one computer (D86 slice 2): run_command offers only that one, so it needn't ask which.
+    snapshot.land?.on && snapshot.land.on !== "none" && runsOn(snapshot) && line("workspace", "worksOn", { computer: runsOn(snapshot)! }),
     // Asked in that computer's own window (D78): what a reply found there may be shown on its screen.
     showsHere(snapshot) && line("workspace", "showHere", { computer: computerOf(snapshot)!.name }),
     // A new workspace (D35): nothing to look up yet, so the first value is sorting what the person says into tasks.
@@ -117,3 +121,9 @@ export function promptParts(snapshot: Snapshot, texts: PromptTexts = { rules: gr
   return parts.filter((part): part is PromptPart => !!part && !!part.text);
 }
 export const systemPrompt = (snapshot: Snapshot) => promptParts(snapshot).map((part) => part.text).join("\n");
+
+/** The one computer `run_command` may name, when the request offers it with only one choice. */
+function runsOn(snapshot: Snapshot): string | undefined {
+  const names = snapshot.commands.find((command) => command.name === "run_command")?.args.computer?.oneOf;
+  return names?.length === 1 ? names[0] : undefined;
+}

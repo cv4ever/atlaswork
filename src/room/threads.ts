@@ -16,23 +16,23 @@ function memberOf(core: RoomCore, threadId: string, agentId: string) {
   return agent;
 }
 
-/** This chat's model and thinking for `agentId` (D82); fields left out stay as they were. */
+/** This chat's model, thinking and computer for `agentId` (D82, D86); fields left out stay as they were. */
 export function setChatModel(core: RoomCore, threadId: string, agentId: string, choice: ChatModel) {
   const agent = memberOf(core, threadId, agentId);
   return core.post(threadId, (thread) => withChatModel(thread, agent, choice));
 }
 
 /**
- * Makes this chat's model and thinking the agent's own (Profile → Model, D44), for every chat and routine, and drops
- * the chat's choice in the same write.
+ * Makes this chat's model, thinking and computer the agent's own (Profile → Model, D44; D86), for every chat and
+ * routine, and drops the chat's choice in the same write.
  */
 export function keepChatModel(core: RoomCore, threadId: string, agentId: string) {
   const agent = memberOf(core, threadId, agentId);
   const thread = threadOf(core.current(), threadId);
   if (!chatModelOf(thread, agentId)) return Promise.resolve();
-  const { model, effort } = inChat(agent, thread);
-  const change = editAgent(core.current(), agentId, { model, effort });
-  return core.post(threadId, (item) => withChatModel(item, { ...agent, model, effort }, {}), change);
+  const { model, effort, worksOn } = inChat(agent, thread);
+  const change = editAgent(core.current(), agentId, { model, effort, worksOn });
+  return core.post(threadId, (item) => withChatModel(item, { ...agent, model, effort, worksOn }, {}), change);
 }
 
 export function startRoom(core: RoomCore, title: string, memberIds: string[]) {

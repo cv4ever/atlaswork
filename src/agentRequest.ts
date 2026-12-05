@@ -202,7 +202,9 @@ export function snapshotOf(request: AgentRequest, today: string, selected: Agent
     ...agent.effort ? { effort: agent.effort } : {},
     ...folders.length ? { folders } : {},
     ...request.land && { land: { thread: request.land.threadId, message: request.land.messageId, agent: agent.id,
-      zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...request.land.background && { background: true as const } } },
+      zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...request.land.background && { background: true as const },
+      // Where it works (D86 slice 2): one of the account's computers, or none; absent, any.
+      ...agent.worksOn && { on: agent.worksOn } } },
     ...selected.images.size ? { images: [...selected.images.keys()] } : {},
     // The people it reads about (D71), as remember names them, with who they are and their next date.
     ...selected.people.size ? { people: [...selected.people].slice(0, limits.people)

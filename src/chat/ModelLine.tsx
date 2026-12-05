@@ -3,7 +3,7 @@
 // and Thinking as a growing plant. A pick changes this chat only; "Make it … usual" saves it as the agent's own (D44).
 // Where the provider allows no choice, the line says what answers and the picker says why.
 import { useId, useMemo, useState } from "react";
-import type { CSSProperties, KeyboardEvent, ToggleEvent } from "react";
+import type { CSSProperties, KeyboardEvent, ReactNode, ToggleEvent } from "react";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { chatModelOf, inChat, modelName, priceClass, vendorNames, vendorOf } from "../chatModel.ts";
 import type { ChatModel, Vendor } from "../chatModel.ts";
@@ -23,7 +23,7 @@ const levelHints: Record<Effort, string> = { low: "Quick answers, the cheapest",
 /** How many rows a tab draws; search narrows the rest. */
 const shownRows = 60;
 
-export function ModelLine({ agent, thread, engine, disabled, recentOf, onChoose, onKeep, onModel }: {
+export function ModelLine({ agent, thread, engine, disabled, recentOf, onChoose, onKeep, onModel, after }: {
   /** Who the line is about: the chat's agent, or in a room whoever "To" names. */
   agent: Agent;
   thread: Thread;
@@ -36,6 +36,8 @@ export function ModelLine({ agent, thread, engine, disabled, recentOf, onChoose,
   onKeep: () => void;
   /** Opens Settings → AI model. */
   onModel?: () => void;
+  /** What follows the model on the line: where the agent works (D86 slice 2). */
+  after?: ReactNode;
 }) {
   const state = useModelState(engine);
   const popover = useId();
@@ -117,6 +119,7 @@ export function ModelLine({ agent, thread, engine, disabled, recentOf, onChoose,
     <div className="model-line">
       {state.status === "ready" && <span className="model-line-who">{who} on</span>}
       {line}
+      {after}
       <div id={popover} popover="auto" className="model-picker" aria-label={`${who}'s model in this chat`} onToggle={toggle}>
         {state.status === "error" ? <p className="model-picker-note" role="alert">{state.message}{" "}
           <button type="button" className="text-button" onClick={engine.models.reload}>Retry</button></p>

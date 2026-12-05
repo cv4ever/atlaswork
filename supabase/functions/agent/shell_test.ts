@@ -50,3 +50,22 @@ Deno.test("a Run, a command job and a computer's report are read only whole (D86
   assert.equal(runOutcomeOf({ exit: 0, output: "x".repeat(8001), ms: 5 }), null, "more output than a card keeps");
   assert.equal(runOutcomeOf({ exit: 1.5, output: "", ms: 5 }), null);
 });
+
+Deno.test("a chat that keeps its agent on one computer or none crosses the boundary, and none drops commands quietly (D86 slice 2)", () => {
+  const land = { thread: "agent:atlas", message: "m1", agent: "atlas", zone: "UTC" };
+  const office = "5d2f1c3a-0b1e-4c2d-9e8f-7a6b5c4d3e2f";
+  assert.equal(parseSnapshot(JSON.stringify({ ...snapshot, land: { ...land, on: office } }))?.land?.on, office);
+  assert.equal(parseSnapshot(JSON.stringify({ ...snapshot, land: { ...land, on: "none" } }))?.land?.on, "none");
+  assert.equal(parseSnapshot(JSON.stringify({ ...snapshot, land: { ...land, on: "Office PC" } })), null, "a computer by id, never by name");
+  const none = withRuns({ ...snapshot, land: { ...land, on: "none" } }, [], true);
+  assert.deepEqual([none.commands, none.noRuns], [[], undefined]);
+  assert.match(systemPrompt(none), /work only in the workspace, not on the person's computers/);
+  assert.doesNotMatch(systemPrompt(none), /can't run commands or programs/);
+});
+
+Deno.test("a chat kept on one computer tells the agent which, so it doesn't ask (D86 slice 2)", () => {
+  const land = { thread: "agent:atlas", message: "m1", agent: "atlas", zone: "UTC", on: "5d2f1c3a-0b1e-4c2d-9e8f-7a6b5c4d3e2f" };
+  const kept = withRuns({ ...parseSnapshot(JSON.stringify(snapshot))!, land }, ["Laptop"]);
+  assert.match(systemPrompt(kept), /In this chat you work on Laptop/);
+  assert.doesNotMatch(systemPrompt(withRuns(parseSnapshot(JSON.stringify(snapshot))!, ["Laptop", "Test PC"])), /In this chat you work on/);
+});

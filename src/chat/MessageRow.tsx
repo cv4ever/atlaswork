@@ -5,7 +5,7 @@
 // remember (D80), and the cards under it (ChatCards.tsx, ChatDisplay.tsx). Where it sits among its neighbours (a new
 // day, a fresh start, a run of one voice) comes from the transcript.
 import { Fragment, Suspense, lazy, useState } from "react";
-import { Bookmark, CalendarPlus, Check, CircleAlert, Copy, ExternalLink, FolderSearch, Mail, Monitor, RotateCcw, ShieldAlert, X } from "lucide-react";
+import { Bookmark, CalendarPlus, Check, CircleAlert, Copy, ExternalLink, FolderSearch, Mail, Monitor, RotateCcw, ShieldAlert, Sparkles, X } from "lucide-react";
 import type { EngineInfo } from "../atlas.ts";
 import { AgentDraftCard, AskCard, CardBoundary, ProposalCard } from "../ChatCards.tsx";
 import { ChoiceChips, ShownItems } from "../ChatDisplay.tsx";
@@ -202,6 +202,8 @@ export function MessageRow({ thread, index, place, speaker, needle, readOnly, bu
   const asked = message.followsUp ? thread.messages.find((item) => item.ask?.id === message.followsUp)?.ask : undefined;
   const followed = asked && speaker(asked.to);
   const label = message.role === "agent" && (message.routine || asker || followed);
+  // What a command printed, handed to its agent by the app (D86 slice 2): one quiet line, not your words.
+  const handed = message.reads ? thread.messages.find((item) => item.proposal?.id === message.reads) : undefined;
   const [copied, setCopied] = useState(false);
   const copy = (message: ChatMessage) => void navigator.clipboard.writeText(message.text).then(() => {
     setCopied(true);
@@ -212,7 +214,7 @@ export function MessageRow({ thread, index, place, speaker, needle, readOnly, bu
     <Fragment>
     {opens && <div className="session-break"><span>New conversation</span>{message.at && <time dateTime={message.at}>{clock(message.at)}</time>}</div>}
     {switchedFrom(thread, index) && <div className="model-switch" role="note"><span>{agent?.name ?? "They"} now on <ModelUsed model={message.usage!.model!} effort={message.usage!.effort} /></span></div>}
-    <div data-message-id={message.id} className={`chat-message ${message.role}${gutter ? " gutter" : ""}${grouped ? " grouped" : ""}`}
+    <div data-message-id={message.id} className={`chat-message ${message.role}${message.reads ? " reads" : ""}${gutter ? " gutter" : ""}${grouped ? " grouped" : ""}`}
       data-day={newDay ? day : undefined}>
       {named && <div className="message-speaker">
         {agent && <img src={portraitSrc(agent)} alt="" />}{agent?.name ?? "Agent"}
@@ -226,7 +228,9 @@ export function MessageRow({ thread, index, place, speaker, needle, readOnly, bu
       </div>}
       {message.role === "agent" && message.warnings?.length ? <Warnings kinds={message.warnings} /> : null}
       {message.role === "agent" && message.used && <Sources used={message.used} today={today} onReconnect={readOnly ? undefined : actions.onConnections} />}
-      {needle ? <p><Marked text={message.text} query={needle} /></p>
+      {message.reads ? <p className="message-reads"><Sparkles size={13} aria-hidden="true" />
+        <span>{speaker(handed?.agentId)?.name ?? "The agent"} read what <code>{handed?.proposal?.run?.command ?? "the command"}</code> printed</span></p>
+        : needle ? <p><Marked text={message.text} query={needle} /></p>
         : message.role === "agent" && hasMarks(message.text) ? <Suspense fallback={<p>{message.text}</p>}><RichText text={message.text} /></Suspense>
         : message.text && <p>{message.text}</p>}
       {/* When and where, and Copy: shown on hover or focus, in the gap under the message. */}

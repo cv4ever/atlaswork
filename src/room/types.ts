@@ -104,6 +104,11 @@ export type Conversations = {
    * session; their replies follow it, and the message is not sent twice. Does nothing otherwise, or while someone replies.
    */
   retry(threadId: string, messageId: string): Promise<void>;
+  /**
+   * Hands what a command printed to the agent that proposed it on `messageId` (agents-design D86 slice 2), once, after
+   * it ran; false only while the chat is busy with a reply, so the caller tries again.
+   */
+  readRun(threadId: string, messageId: string): Promise<boolean>;
   /** `amended`: the same pending proposal as you edited it in its dialog (a project reviewed there, D63), applied in its place. */
   actOnProposal(threadId: string, proposalId: string, action: "apply" | "reject" | "undo", amended?: Proposal): void;
   /**

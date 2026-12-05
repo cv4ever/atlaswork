@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { modelName, recentModels, vendorOf } from "./chatModel.ts";
+import type { Thread } from "./model.ts";
 
 test("model ids from every catalogue read as names under their maker's mark (D82)", () => {
   const read = (id: string, name?: string) => [vendorOf(id), modelName(id, name)];
@@ -24,4 +25,19 @@ test("Recent lists the models replies used on this provider, newest first and ea
   ];
   assert.deepEqual(recentModels(threads, "openrouter"), ["b/new", "a/old", "c/mid"]);
   assert.deepEqual(recentModels(threads, "openrouter", 2), ["b/new", "a/old"]);
+});
+
+test("a chat's computer overrides the agent's, and choosing the agent's own again leaves the chat no choice (D86)", async () => {
+  const { inChat, withChatModel } = await import("./chatModel.ts");
+  const { normalize } = await import("./workspace.ts");
+  const data = normalize(null).data;
+  const agent = { ...data.agents[0], worksOn: "office" };
+  const thread: Thread = { id: "t", messages: [], read: 0, attachedNoteId: null };
+  assert.equal(inChat(agent, thread).worksOn, "office", "without a choice, the agent's own");
+  const laptop = withChatModel(thread, agent, { on: "laptop" });
+  assert.equal(inChat(agent, laptop).worksOn, "laptop");
+  assert.equal(inChat(agent, withChatModel(thread, agent, { on: null })).worksOn, undefined, "any computer, over the agent's own");
+  assert.equal(inChat(agent, withChatModel(laptop, agent, { on: "none" })).worksOn, "none");
+  assert.equal(withChatModel(laptop, agent, { on: "office" }).models, undefined, "the agent's own again: no choice left");
+  assert.deepEqual(withChatModel(laptop, agent, { effort: "high" }).models, { [agent.id]: { on: "laptop", effort: "high" } }, "a model change keeps the computer");
 });

@@ -25,6 +25,7 @@ import { ContextMeter, percentOf } from "./ContextMeter.tsx";
 import { limited } from "./format.ts";
 import { useComposerDraft } from "./useComposerDraft.ts";
 import { ModelLine } from "./ModelLine.tsx";
+import { WorksOnChoice } from "./WorksOnChoice.tsx";
 import { VendorMark } from "./VendorMark.tsx";
 
 /** Who a room message goes to: whoever answers first, everyone in order, or one member. */
@@ -144,7 +145,9 @@ export function Composer({ composer, engine, models, recentOf, thread, current, 
         <div className="composer-box">
           {models && lineAgent && onChatModel && onKeepModel && (
             <ModelLine agent={lineAgent} thread={thread} engine={models} recentOf={recentOf} disabled={!!thinking} onModel={onModel}
-              onChoose={(choice) => onChatModel(lineAgent.id, choice)} onKeep={() => onKeepModel(lineAgent.id)} />
+              onChoose={(choice) => onChatModel(lineAgent.id, choice)} onKeep={() => onKeepModel(lineAgent.id)}
+              after={<WorksOnChoice agent={lineAgent} thread={thread} disabled={!!thinking}
+                onChoose={(choice) => onChatModel(lineAgent.id, choice)} onKeep={() => onKeepModel(lineAgent.id)} />} />
           )}
           {/* The note they read, once attached; until then the paperclip offers the one you're on (`NoteOffer`). */}
           {attached && (

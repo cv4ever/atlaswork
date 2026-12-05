@@ -54,9 +54,16 @@ export function createAppServices({ store, engine, sessions, history, signedIn =
     void desktop?.notify(job.state === "done" ? `${agent} finished` : `${agent} couldn't finish`,
       job.state === "done" ? `The ${job.kind === "handoff" ? "work you handed off" : "answer"} is in the chat.` : job.error ?? "Open the chat to try again.");
   };
+  // What a command printed goes to the agent that proposed it once the command ran (D86 slice 2); a chat busy with a
+  // reply gets it a little later. Each device tries after a random pause and a reload, so the first one's mark that it
+  // was read reaches the others before they try.
+  const read = (job: Job, tries = 12) => setTimeout(() => void workbench.refresh()
+    .then(() => conversations.readRun(job.threadId, job.messageId))
+    .then((went) => { if (!went && tries > 1) read(job, tries - 1); }, () => undefined), 1_000 + Math.random() * 4_000);
   const jobs = readJobs ? createJobWatch(readJobs, (news) => {
     if (desktop && hidden()) news.filter((job) => !isOpen(job)).forEach(tell);
     if (!news.some((job) => !isOpen(job) || !held(job))) return;
+    news.filter((job) => job.kind === "command" && job.state === "done").forEach((job) => read(job));
     void workbench.refresh();
     // A reload is skipped while an edit saves, so a second one a few seconds later brings what landed anyway.
     setTimeout(() => void workbench.refresh(), 5_000);

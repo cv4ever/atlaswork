@@ -52,12 +52,13 @@ export function runOutcomeOf(value: unknown): RunOutcome | null {
 /**
  * The browser offers `run_command` to any agent with Run commands on; it stays only for the account's computers with
  * commands on (`names`), which become its choices, so the service never asks a computer for what it hasn't turned on
- * (R12). Without any, it goes, and `noRuns` tells the agent so it says it can't rather than pretend.
+ * (R12). Without any, it goes, and `noRuns` tells the agent so it says it can't rather than pretend; `quiet` (a chat
+ * that works on no computer, D86 slice 2) drops it without that, since the prompt says so already.
  */
-export function withRuns(snapshot: Snapshot, names: readonly string[]): Snapshot {
+export function withRuns(snapshot: Snapshot, names: readonly string[], quiet = false): Snapshot {
   const offered = snapshot.commands.some((command) => command.name === "run_command");
   if (!offered) return snapshot;
-  if (!names.length) return { ...snapshot, commands: snapshot.commands.filter((command) => command.name !== "run_command"), noRuns: true };
+  if (!names.length) return { ...snapshot, commands: snapshot.commands.filter((command) => command.name !== "run_command"), noRuns: quiet ? undefined : true };
   return { ...snapshot, noRuns: undefined, commands: snapshot.commands.map((command) => command.name !== "run_command" || !command.args.computer ? command
     : { ...command, args: { ...command.args, computer: { ...command.args.computer, oneOf: [...names] } } }) };
 }

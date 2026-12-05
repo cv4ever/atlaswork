@@ -1,25 +1,26 @@
-// A model and thinking for one chat (agents-design D82): the choice the message box makes, stored on the Thread per
-// agent, over the agent's own (D44). Plus how a model id reads in the box: its vendor, a short name, a price class.
+// A model, thinking and computer for one chat (agents-design D82, D86): the choice the message box makes, stored on the
+// Thread per agent, over the agent's own (D44). Plus how a model id reads in the box: its vendor, a short name, a price class.
 import type { Effort } from "../supabase/functions/agent/responses.ts";
 import type { Agent, Thread } from "./model.ts";
 
 /**
- * What one agent answers on in one chat. Absent fields follow the agent; null picks the provider's default model or
- * the account's Thinking even when the agent has its own.
+ * What one agent answers on in one chat, and where it works (`on`, D86). Absent fields follow the agent; null picks the
+ * provider's default model, the account's Thinking or any computer even when the agent has its own.
  */
-export type ChatModel = { model?: Agent["model"] | null; effort?: Effort | null };
+export type ChatModel = { model?: Agent["model"] | null; effort?: Effort | null; on?: string | null };
 
 /** This chat's choice for `agentId`, if it made one. */
 export const chatModelOf = (thread: Pick<Thread, "models">, agentId: string): ChatModel | undefined => thread.models?.[agentId];
 
-/** `agent` as it answers in `thread`: this chat's model and thinking over its own. */
+/** `agent` as it answers in `thread`: this chat's model, thinking and computer over its own. */
 export function inChat(agent: Agent, thread: Pick<Thread, "models">): Agent {
   const choice = chatModelOf(thread, agent.id);
   if (!choice) return agent;
-  const { model: _model, effort: _effort, ...rest } = agent;
+  const { model: _model, effort: _effort, worksOn: _worksOn, ...rest } = agent;
   const model = choice.model === undefined ? agent.model : choice.model ?? undefined;
   const effort = choice.effort === undefined ? agent.effort : choice.effort ?? undefined;
-  return { ...rest, ...model ? { model } : {}, ...effort ? { effort } : {} };
+  const worksOn = choice.on === undefined ? agent.worksOn : choice.on ?? undefined;
+  return { ...rest, ...model ? { model } : {}, ...effort ? { effort } : {}, ...worksOn ? { worksOn } : {} };
 }
 
 /**
@@ -30,7 +31,8 @@ export function withChatModel(thread: Thread, agent: Agent, choice: ChatModel): 
   const merged = { ...chatModelOf(thread, agent.id), ...choice };
   const sameModel = (merged.model ?? undefined)?.id === agent.model?.id && (merged.model ?? undefined)?.source === agent.model?.source;
   const kept: ChatModel = { ...merged.model !== undefined && !sameModel ? { model: merged.model } : {},
-    ...merged.effort !== undefined && (merged.effort ?? undefined) !== agent.effort ? { effort: merged.effort } : {} };
+    ...merged.effort !== undefined && (merged.effort ?? undefined) !== agent.effort ? { effort: merged.effort } : {},
+    ...merged.on !== undefined && (merged.on ?? undefined) !== agent.worksOn ? { on: merged.on } : {} };
   const { [agent.id]: _old, ...others } = thread.models ?? {};
   const models = Object.keys(kept).length ? { ...others, [agent.id]: kept } : others;
   const { models: _models, ...rest } = thread;

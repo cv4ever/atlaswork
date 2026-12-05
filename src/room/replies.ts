@@ -2,6 +2,7 @@
 // Retry), a question one agent asks another (D50) and the asker's follow-up, and asking again for a fresh proposal.
 // Every await is followed by a fresh read: a chat or an agent gone meanwhile gets no reply posted.
 import { askedRequest, followUpRequest } from "../agentRequest.ts";
+import { runReadRequest, unreadRun } from "../running.ts";
 import * as crews from "../agents.ts";
 import { inChat } from "../chatModel.ts";
 import { atlasId, byId } from "../model.ts";
@@ -154,6 +155,31 @@ export function retry(core: RoomCore, threadId: string, messageId: string) {
   const responders = crews.membersOf(core.current(), threadId).filter((agent) => !agent.archived && message?.awaiting?.includes(agent.id));
   if (message?.id !== messageId || core.activity().thinking[threadId] || !responders.length) return Promise.resolve();
   return respond(core, threadId, messageId, message.text, responders, start, !!message.background);
+}
+
+/**
+ * Hands a command's output to the agent that proposed it (D86 slice 2), once it ran: a message the app writes under
+ * the card, marked as that command's (`reads`) so the chat draws it as one quiet line, and the card marked read in
+ * the same write, so another device that sees it end doesn't hand it over again. The agent answers it like any
+ * message. Returns false only while the chat is busy with a reply, so the caller tries again; true once it went, or
+ * when there's nothing to hand over (already read, or the agent left the chat).
+ */
+export async function readRun(core: RoomCore, threadId: string, messageId: string): Promise<boolean> {
+  const { current } = core;
+  const thread = threadOf(current(), threadId);
+  const proposal = unreadRun(thread, messageId);
+  const agentId = thread.messages.find((message) => message.id === messageId)?.agentId ?? atlasId;
+  const agent = crews.membersOf(current(), threadId).find((item) => item.id === agentId && !item.archived);
+  if (!proposal || !agent) return true;
+  if (core.activity().thinking[threadId]) return false;
+  const text = runReadRequest(proposal.run);
+  const start = sessionStartOf(thread, sittingsOf(thread), Date.now());
+  const id = crypto.randomUUID();
+  const saved = core.post(threadId, (item) => ({ ...item, messages: [...item.messages.map((message) => message.id === messageId && message.proposal?.run
+    ? { ...message, proposal: { ...message.proposal, run: { ...message.proposal.run, read: true as const } } } : message),
+  { id, role: "user" as const, text, reads: proposal.id, awaiting: [agent.id], at: new Date().toISOString() }] }));
+  await respond(core, threadId, id, text, [agent], start, false, saved);
+  return true;
 }
 
 export async function requestFreshProposal(core: RoomCore, threadId: string, proposalId: string) {

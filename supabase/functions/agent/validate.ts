@@ -15,7 +15,8 @@ const isZone = (value: unknown) => isText(value, 64) && (() => { try { new Intl.
 const isLand = (value: unknown) => isRecord(value) && [value.thread, value.message, value.agent].every((id) => isText(id, 100) && id !== "")
   && (value.background === undefined || value.background === true) && isZone(value.zone)
   && (value.here === undefined || isRecord(value.here) && typeof value.here.computer === "string" && uuid.test(value.here.computer)
-    && typeof value.here.key === "string" && /^[0-9a-f]{64}$/.test(value.here.key));
+    && typeof value.here.key === "string" && /^[0-9a-f]{64}$/.test(value.here.key))
+  && (value.on === undefined || value.on === "none" || typeof value.on === "string" && uuid.test(value.on));
 const isTexts = (value: unknown) => isList(value) && value.every((item) => isText(item, 1000));
 const isField = (value: unknown) => isRecord(value) && isText(value.description, 400) && (value.oneOf === undefined || isTexts(value.oneOf))
   && [value.show, value.date, value.optional].every((flag) => flag === undefined || typeof flag === "boolean");
@@ -173,8 +174,8 @@ export function parseSnapshot(raw: string): Snapshot | null {
       items: (memory.items as Record<string, unknown>[]).map(({ id, text, place }) => ({ id, text, place }) as Recalled) } },
     ...crew !== undefined && { crew: crew as string[] },
     ...people !== undefined && { people: (people as Record<string, unknown>[]).map(({ name, about }) => ({ name, about }) as NonNullable<Snapshot["people"]>[number]) },
-    ...land !== undefined && { land: (({ thread, message, agent: id, zone, background, here }: Land) => ({ thread, message, agent: id, zone, ...background && { background },
-      ...here && { here: { computer: here.computer, key: here.key } } }))(land as Land) },
+    ...land !== undefined && { land: (({ thread, message, agent: id, zone, background, here, on }: Land) => ({ thread, message, agent: id, zone, ...background && { background },
+      ...here && { here: { computer: here.computer, key: here.key } }, ...on && { on } }))(land as Land) },
     ...search !== undefined && { search: { id: search.id as string, name: search.name as string,
       ...Array.isArray(search.others) && search.others.length > 0 && { others: search.others as string[] }, ...search.off === true && { off: true as const } } },
     ...at !== undefined && { at: (({ id, name, found }: NonNullable<Snapshot["at"]>) => ({ id, name, ...found?.length && { found } }))(at as NonNullable<Snapshot["at"]>) },

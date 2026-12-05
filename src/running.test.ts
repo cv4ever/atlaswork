@@ -85,3 +85,25 @@ test("the page's Run goes to the agent function and takes back the records it wr
   assert.deepEqual(JSON.parse(bodies[0]), { run: { ...at, proposal: "p" } });
   await assert.rejects(ask({ ...at, proposal: "p" }), /Commands are off on Office PC/);
 });
+
+test("what a command printed goes to its agent once, cut to fit a request, the start and the end kept (D86 slice 2)", async () => {
+  const { runReadRequest, unreadRun } = await import("./running.ts");
+  const run = { computer: office, command: "pnpm test", why: "Run the tests" };
+  const short = runReadRequest({ ...run, done: { exit: 1, output: "1 failed, 341 passed", ms: 4100 } });
+  assert.match(short, /`pnpm test` you proposed ran on Office PC and ended with exit code 1/);
+  assert.match(short, /1 failed, 341 passed/);
+  const long = runReadRequest({ ...run, done: { exit: 0, output: `FIRST ${"x".repeat(7000)} LAST`, ms: 9000 } });
+  assert.ok(long.length <= 4000, `a request holds 4,000 characters: ${long.length}`);
+  assert.ok(long.includes("FIRST") && long.includes("LAST") && long.includes("characters left out"));
+  assert.match(runReadRequest({ ...run, done: { exit: null, output: "", ms: 120000, stopped: true } }), /was stopped after 2 minutes[\s\S]*\(nothing\)/);
+  const { data, proposal } = chat("propose");
+  const asked = askRun(data, { ...at, proposal: proposal!.id }, now);
+  const thread = ran(withThread(data, asked.thread), at, asked.job, { exit: 0, output: "clean", ms: 400 })!;
+  assert.equal(unreadRun(thread, at.message)?.id, proposal!.id, "ran and not read yet");
+  const read = { ...thread, messages: thread.messages.map((message) => message.id === at.message
+    ? { ...message, proposal: { ...message.proposal!, run: { ...message.proposal!.run!, read: true as const } } } : message) };
+  assert.equal(unreadRun(read, at.message), undefined, "read once");
+  assert.equal(unreadRun({ ...thread, messages: [...thread.messages, { id: "r", role: "user", text: "…", reads: proposal!.id }] }, at.message), undefined,
+    "nor when a message already hands it over");
+  assert.equal(unreadRun(asked.thread, at.message), undefined, "nor before it ran");
+});

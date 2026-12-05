@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="stylesheet" href="../model-prototypes/prototypes.css" />
+    <link rel="stylesheet" href="./run.css" />
+    <title>Where agents work, and what they do with a command's output · Atlaswork mockups</title>
+  </head>
+  <body>
+    <main class="page">
+      <h1>Where agents work, and what they do with a command's output</h1>
+      <p class="lede">Two decisions from D86. D2: choosing which computer an agent works on. D1: the agent reading what a command printed. Each frame is the side panel at its real width.</p>
+      <div class="toolbar" role="group" aria-label="Show" style="margin-top:24px">
+        <span>Theme</span>
+        <span class="seg"><button data-theme-pick="light" aria-pressed="true">Light</button><button data-theme-pick="dark" aria-pressed="false">Dark</button></span>
+      </div>
+
+      <h2>D2 · Where an agent works</h2>
+      <h3><span class="code">O1</span> "on Thanos" in the box line</h3>
+      <p class="thesis">The line you already have ("Atlas on Atlaswork") gets a third part: the computer. One tap opens your computers with when each was last seen.</p>
+      <ul class="tradeoffs"><li><b>For:</b> always visible, one tap, follows the model choice you already know: this chat, or the agent always.</li><li><b>Against:</b> a few more words on a line that's already there.</li></ul>
+      <div class="frames" id="d2o1"></div>
+      <h3><span class="code">O2</span> A default per agent</h3>
+      <p class="thesis">Set once in the agent's Permissions ("Works on Thanos"); the chat header says it. Nothing new in the message box.</p>
+      <ul class="tradeoffs"><li><b>For:</b> no clutter; right when each agent has its own machine (Ledger on Thanos for MT5).</li><li><b>Against:</b> changing it for one question means opening the agent dialog.</li></ul>
+      <div class="frames" id="d2o2"></div>
+      <h3><span class="code">O3</span> Name it in the message</h3>
+      <p class="thesis">Type @ and a computer's name; it becomes a chip in what you write and holds for that message only.</p>
+      <ul class="tradeoffs"><li><b>For:</b> fastest for one-off questions; nothing to remember to switch back.</li><li><b>Against:</b> invisible until you know it exists; no default.</li></ul>
+      <div class="frames" id="d2o3"></div>
+
+      <h2>D1 · What the agent does with the output</h2>
+      <h3><span class="code">O1</span> It reads it and answers</h3>
+      <p class="thesis">When a command ends, the agent gets what it printed and says what it means, in the same chat, without you asking. One reply.</p>
+      <ul class="tradeoffs"><li><b>For:</b> the work continues by itself; on the phone you just see the answer.</li><li><b>Against:</b> every command costs a reply, even one whose output you only wanted to see.</li></ul>
+      <div class="frames" id="d1o1"></div>
+      <h3><span class="code">O2</span> You ask it to read it</h3>
+      <p class="thesis">The result card gets "Ask Atlas about this". Nothing reaches the agent until you tap.</p>
+      <ul class="tradeoffs"><li><b>For:</b> costs a reply only when it matters; you decide what the agent sees.</li><li><b>Against:</b> one more tap every time; on the phone the agent waits for you.</li></ul>
+      <div class="frames" id="d1o2"></div>
+      <h3><span class="code">O3</span> It works in steps</h3>
+      <p class="thesis">Within one reply the agent runs commands on the allow list itself, reads each output and goes on; anything else pauses the reply on a Run card, which resumes it.</p>
+      <ul class="tradeoffs"><li><b>For:</b> real multi-step work ("find out why the build fails").</li><li><b>Against:</b> the most to build; a reply can hold several commands, so it must show them as steps.</li></ul>
+      <div class="frames" id="d1o3"></div>
+    </main>
+    <script src="../model-prototypes/icons.js"></script>
+    <script src="./run.js"></script>
+  </body>
+</html>
