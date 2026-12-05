@@ -96,6 +96,12 @@ export type Snapshot = {
    */
   found?: string[];
   /**
+   * The agent may run commands (D86) but none of the account's computers has them on, so `run_command` was dropped
+   * (`withRuns` in shell.ts) and the prompt says it can't. Only the agent function sets it; one a browser sends only
+   * makes the agent say so.
+   */
+  noRuns?: true;
+  /**
    * Image notes the agent may look at (agents-design D58), by the name `read_image` takes. The browser sends the image
    * when the loop pauses on it, and the function has it described before the model reads on. Older browsers send none.
    */

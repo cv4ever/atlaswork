@@ -363,6 +363,15 @@ button.source-chip:hover, button.source-chip[aria-expanded="true"] { border-colo
 .proposal-changes > li[data-kind="back"] > svg { color: var(--muted); }
 .proposal-changes > li[data-kind="stayed"] > svg { color: var(--error); }
 .proposal-changes > li[data-kind] > :is(span, small) { min-width: 0; overflow-wrap: anywhere; }
+/* A command to run (D86): the command as written, set like a code block in a reply, its why and folder below; what it
+   printed folds until opened, since output can be long. */
+.proposal-command, .proposal-output pre { margin: 0; padding: 10px 12px; border-radius: var(--radius-small); background: color-mix(in oklab, var(--line) 40%, transparent);
+  overflow-x: auto; line-height: 1.5; font-size: var(--text-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
+.proposal-command { margin: 0 12px 6px; }
+.proposal > .proposal-where { padding: 0 12px 10px; }
+.proposal-output { padding: 0 12px 12px; }
+.proposal-output > summary { cursor: pointer; color: var(--secondary); font-size: var(--text-xs); padding-block: 4px; }
+.proposal-output pre { max-height: 320px; overflow-y: auto; margin-top: 6px; }
 /* A domain the proposal plants on its own (D61), in the colour it will wear. */
 .proposal-projects { margin: 0; padding: 0 12px; list-style: none; }
 .proposal .proposal-projects > li { display: flex; gap: 10px; align-items: baseline; }

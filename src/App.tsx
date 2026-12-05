@@ -16,6 +16,7 @@ import { browseShared, mySharedAgents } from "./community.ts";
 import { calendarOffered, connections, takeConnectedReturn } from "./connections.ts";
 import { isAnswering } from "./jobs.ts";
 import { createTidyAsk } from "./tidying.ts";
+import { createRunAsk } from "./running.ts";
 import { account, backend } from "./account.ts";
 import { ArchivePage, DomainsPage, LibraryPage, ProjectsPage } from "./DirectoryPages.tsx";
 import DomainPage from "./DomainPage.tsx";
@@ -316,7 +317,7 @@ function Screen() {
 /**
  * `portrait` is a picture for the profile; without one it's drawn from the name (`profileAvatar`). `away` is the signed-in
  * account's away settings (agents-design D54); `outbox` its notes waiting for a connection (D56); `readJobs` reads its
- * jobs (D76). Signed in, Apply and Undo of a tidy go through the account's agent function (D79).
+ * jobs (D76). Signed in, Apply and Undo of a tidy (D79) and Run of a command (D86) go through the account's agent function.
  */
 export default function App({ store, engine, signedIn = false, portrait, away = null, outbox = null, readJobs }: {
   store: WorkspaceStore; engine: AgentEngine; signedIn?: boolean; portrait?: string; away?: Away | null; outbox?: Outboxed | null;
@@ -325,6 +326,7 @@ export default function App({ store, engine, signedIn = false, portrait, away = 
   const [app] = useState(() => createAppServices({
     store, engine, sessions: sessionStore, signedIn, portrait, away, readJobs,
     tidy: signedIn && account ? createTidyAsk((body) => account!.agent(body)) : null,
+    run: signedIn && account ? createRunAsk((body) => account!.agent(body)) : null,
     // An agent without Google Calendar access may ask for it in a chat (D83), signed in, where a connection can live.
     ...signedIn && calendarOffered && { offers: { calendar: true as const } },
     history: {

@@ -119,7 +119,7 @@ export function parseSnapshot(raw: string): Snapshot | null {
   try { body = JSON.parse(raw); } catch { return null; }
   if (!isRecord(body)) return null;
   const { agent, everyAgent, person, tools, commands = [], places, pages = [], notes, attachedNote, tasks, history, request, today, zone, calendars, model, effort, folders, images,
-    turns, resume, memory, crew, people, land, search, at } = body;
+    turns, resume, memory, crew, people, land, search, at, noRuns } = body;
   const ok = isRecord(agent) && ["name", "role", "instructions", "warmth", "detail"].every((key) => isText(agent[key]))
     && (everyAgent === undefined || isText(everyAgent, limits.everyAgent))
     && (person === undefined || isRecord(person) && isText(person.name, 60) && isText(person.about, 240))
@@ -148,7 +148,7 @@ export function parseSnapshot(raw: string): Snapshot | null {
     && (search === undefined || isRecord(search) && typeof search.id === "string" && uuid.test(search.id) && isText(search.name, 80) && search.name !== ""
       && (search.others === undefined || isList(search.others) && search.others.length <= 10 && search.others.every((name) => isText(name, 80) && name !== ""))
       && (search.off === undefined || search.off === true))
-    && (at === undefined || isAt(at));
+    && (at === undefined || isAt(at)) && (noRuns === undefined || noRuns === true);
   if (!ok) return null;
   const note = (item: Record<string, unknown>) => ({ title: item.title, body: item.body, place: item.place }) as Snapshot["notes"][number];
   return {
@@ -178,5 +178,6 @@ export function parseSnapshot(raw: string): Snapshot | null {
     ...search !== undefined && { search: { id: search.id as string, name: search.name as string,
       ...Array.isArray(search.others) && search.others.length > 0 && { others: search.others as string[] }, ...search.off === true && { off: true as const } } },
     ...at !== undefined && { at: (({ id, name, found }: NonNullable<Snapshot["at"]>) => ({ id, name, ...found?.length && { found } }))(at as NonNullable<Snapshot["at"]>) },
+    ...noRuns === true && { noRuns: true as const },
   };
 }

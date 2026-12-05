@@ -128,6 +128,7 @@ export class CrewActions extends RecordActions {
   handleProposal = (threadId: string, proposal: Proposal, action: "apply" | "reject" | "undo" | "review") => {
     if (action === "review") return proposal.agent ? this.reviewAgentDraft(threadId, proposal) : reviewable(proposal) ? this.reviewProject(threadId, proposal) : undefined;
     if (proposal.files && action !== "reject") return void this.askTidy(threadId, proposal.id, proposal.files, action);
+    if (proposal.run && action === "apply") return void this.askRun(threadId, proposal.id, proposal.run);
     try {
       this.conversations.actOnProposal(threadId, proposal.id, action);
       const count = proposal.changes?.length ?? 0;
@@ -154,6 +155,22 @@ export class CrewActions extends RecordActions {
       this.workbench.absorb(await this.tidy({ thread: threadId, message: message.id, proposal: proposalId, action }));
       this.toast(action === "apply" ? `${filesWord(count)} ${count === 1 ? "waits" : "wait"} for ${files.computer.name} to move ${count === 1 ? "it" : "them"}.`
         : `${files.computer.name} will put ${count === 1 ? "it" : "them"} back.`);
+    } catch (cause) {
+      this.toast(cause instanceof Error ? cause.message : "Couldn't reach your account. Try again.");
+      void this.workbench.refresh();
+    }
+  };
+  /**
+   * Run of a command (agents-design D86) goes to the account, which saves your answer on the card and asks the
+   * computer it runs on; the card follows what that computer does. Reject stays here, since nothing runs.
+   */
+  private askRun = async (threadId: string, proposalId: string, run: NonNullable<Proposal["run"]>) => {
+    const message = this.data.threads.find((thread) => thread.id === threadId)?.messages.find((item) => item.proposal?.id === proposalId);
+    if (!message) return this.toast("This command is no longer in the conversation.");
+    if (!this.run) return this.toast("Sign in to run commands on your computers.");
+    try {
+      this.workbench.absorb(await this.run({ thread: threadId, message: message.id, proposal: proposalId }));
+      this.toast(`It waits for ${run.computer.name} to run it.`);
     } catch (cause) {
       this.toast(cause instanceof Error ? cause.message : "Couldn't reach your account. Try again.");
       void this.workbench.refresh();

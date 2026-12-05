@@ -31,18 +31,19 @@ function waiting(data: WorkspaceData, land: Land) {
  * since no page is left to run the asked agent. A chat reply whose page is still reading (D76) lands as the page would
  * have landed it. `ranOn` is the account's computer whose helper ran it (D77), where a tidy it drafted moves files
  * (D79) and where what its searches found is (D80); `computers` are the account's others, which a tidy or a place
- * found on another computer names (D84). Throws the Proposal module's refusal when the agent lost access.
+ * found on another computer names (D84). `runs` are the account's computers with commands on, which a command names
+ * (D86). Throws the Proposal module's refusal when the agent lost access.
  */
 export function landAway(data: WorkspaceData, land: Land, answered: Answered,
-  { watched = false, at = new Date(), ranOn, computers }: { watched?: boolean; at?: Date; ranOn?: { id: string; name: string };
-    computers?: { id: string; name: string }[] } = {}): Landing {
+  { watched = false, at = new Date(), ranOn, computers, runs }: { watched?: boolean; at?: Date; ranOn?: { id: string; name: string };
+    computers?: { id: string; name: string }[]; runs?: { id: string; name: string }[] } = {}): Landing {
   const found = waiting(data, land);
   if (!found) return { skipped: "nothing waits for it" };
   const { thread, message } = found;
   const agent = membersOf(data, thread.id).find((item) => item.id === land.agent && !item.archived);
   if (!agent) return { skipped: "the agent left the chat" };
   const request: AgentRequest = { agent, data, attached: data.notes.find((note) => note.id === thread.attachedNoteId), request: message.text,
-    ...ranOn && { ranOn }, ...ranOn && computers?.length && { computers } };
+    ...ranOn && { ranOn }, ...ranOn && computers?.length && { computers }, ...runs?.length && { runs } };
   const text = answered.limited && land.background ? `${answered.text}\n\n${stoppedNote}` : answered.text;
   const reply = { text, ...draftsOf(request, [answered.draft, answered.shown]), memories: memoriesOf(request, answered.memories),
     learned: learnedOf(request, answered.learned), used: answered.used, warnings: answered.warnings };

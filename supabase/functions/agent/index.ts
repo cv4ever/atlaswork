@@ -18,6 +18,7 @@ import { callsPerJob, computerFor, parseComputerAsk, searchedComputer } from "./
 import { searchAnswerOf, searchLimits } from "./searches.ts";
 import type { Part } from "./searches.ts";
 import { tidyAskIn, tidyJobOf, withTidy } from "./tidy.ts";
+import { runAskIn, runJobOf, withRuns } from "./shell.ts";
 import type { Landing } from "./away.ts";
 import type { Answered } from "./contract.ts";
 import { background as handedOff } from "./caps.ts";
@@ -36,6 +37,8 @@ import type { Thread, ToolUse, WorkspaceData } from "../../../src/model.ts";
 import { atlasId } from "../../../src/model.ts";
 import { approvedTidies, askTidy, tidied } from "../../../src/tidying.ts";
 import type { TidyAsk, TidyJob, TidyOutcome } from "../../../src/tidying.ts";
+import { askRun, jobOf, ran, triedRuns } from "../../../src/running.ts";
+import type { RunAsk, RunAsked, RunOutcome } from "../../../src/running.ts";
 import { normalize, saveThread } from "../../../src/workspace.ts";
 import type { Changes } from "../../../src/workspace.ts";
 import { calendarFor, withCalendar } from "./calendar.ts";
@@ -82,7 +85,8 @@ const notify = createPushes(rpc, env("VAPID_KEYS"));
  * Lands what a reply or a hand-off came to in the account's stored workspace (D72, D73, D76) and, with `push` (nobody
  * is watching), tells the account's devices. The page saved your message before it asked, so the stored workspace
  * holds it, still waiting for this agent; anything else lands nothing. Only the messages it posts or changes are
- * written, so a message you send meanwhile stays. A tidy it landed approved goes to its computer (D79), and each place
+ * written, so a message you send meanwhile stays. A tidy it landed approved goes to its computer (D79), and so does a
+ * full-write agent's command, for that computer's allow list (D86); each place
  * it offered to remember on a computer adds to the anonymous counts (D80, R7). Returns what happened, for the log, and
  * the records it wrote, for a page still reading to take in.
  */
@@ -96,6 +100,7 @@ async function landStored(user: string, land: Land, landing: (data: WorkspaceDat
   const records = accountRecordsOf(landed.changes, before);
   await rpc("save_workspace_of", { p_user: user, p_puts: Object.fromEntries(records.puts), p_deletes: records.deletes });
   await queueTidies(user, land, landed.changes, before).catch((cause) => console.warn(`tidies not queued: ${String(cause).slice(0, 120)}`));
+  await queueRuns(user, land, landed.changes, before).catch((cause) => console.warn(`commands not queued: ${String(cause).slice(0, 120)}`));
   for (let offered = 0; offered < (landed.learned ?? 0); offered++) await rpc("count_usage", { event: "memory_learned" }).catch(() => undefined);
   if (!push) return { said: "landed", records };
   const pushed = await notify(user, land.zone, [{ agent: landed.agent, threadId: land.thread, text: landed.text, ...push.title && { title: push.title(landed.agent) } }])
@@ -126,10 +131,17 @@ async function tidyRefusal(user: string, computer: { id: string; name: string })
     : !found.tidy ? `Tidying is off on ${computer.name}. Turn it on in Atlaswork there.` : undefined;
 }
 
-/** Whether a tidy job for `message` still waits for its computer or runs there. */
-async function openTidy(user: string, message: string) {
+/** Why `computer` can't take a command now (D86): it left the account, or commands are off there (R12). */
+async function runRefusal(user: string, computer: { id: string; name: string }) {
+  const [found] = await computersOf(user, `&id=eq.${encodeURIComponent(computer.id)}`);
+  return !found ? `${computer.name} was removed from your account.`
+    : !found.commands ? `Commands are off on ${computer.name}. Turn them on in Atlaswork there.` : undefined;
+}
+
+/** Whether a job of `kind` for `message` still waits for its computer or runs there. */
+async function openJob(user: string, kind: "tidy" | "command", message: string) {
   const key = env("SUPABASE_SERVICE_ROLE_KEY");
-  const rows = await fetch(`${supabaseUrl}/rest/v1/agent_jobs?select=id&user_id=eq.${encodeURIComponent(user)}&kind=eq.tidy`
+  const rows = await fetch(`${supabaseUrl}/rest/v1/agent_jobs?select=id&user_id=eq.${encodeURIComponent(user)}&kind=eq.${kind}`
     + `&message_id=eq.${encodeURIComponent(message)}&state=in.(waiting,running)`, { headers: { apikey: key, Authorization: `Bearer ${key}` } })
     .then((response) => response.ok ? response.json() : Promise.reject(new Error(`agent_jobs: ${response.status}`)));
   return Array.isArray(rows) && rows.length > 0;
@@ -172,7 +184,7 @@ async function askTidyFor(user: string, ask: TidyAsk) {
       } catch (cause) {
         throw new AgentError(cause instanceof Error ? cause.message : "This tidy can't change now.");
       }
-      const refused = await tidyRefusal(user, asked.computer) ?? (await openTidy(user, ask.message) ? `${asked.computer.name} is still on it.` : undefined);
+      const refused = await tidyRefusal(user, asked.computer) ?? (await openJob(user, "tidy", ask.message) ? `${asked.computer.name} is still on it.` : undefined);
       if (refused) throw new AgentError(refused);
       return asked.thread;
     });
@@ -207,6 +219,84 @@ async function tidiedOn(user: string, worker: string, job: { id: string; thread_
     return refuse(502, "What it did couldn't be saved in your workspace.");
   }
 }
+
+/**
+ * A full-write agent's command (D86) lands for its computer's allow list: each one this landing posted in reply to
+ * `land.message` goes to its computer as a job, unapproved, or, when that computer can't take it now, lands why on its
+ * card, where Run waits.
+ */
+async function queueRuns(user: string, land: Land, changes: Changes, before: WorkspaceData) {
+  const thread = changes.threads?.find((item) => item.id === land.thread);
+  const earlier = before.threads.find((item) => item.id === land.thread)?.messages;
+  for (const message of thread ? triedRuns(thread, land.message, earlier) : []) {
+    const { computer } = message.proposal.run;
+    const at = { thread: land.thread, message: message.id };
+    const job = jobOf(message.proposal, false);
+    const refused = await runRefusal(user, computer).catch(() => `Couldn't reach ${computer.name}. Try again.`);
+    if (!refused) {
+      try {
+        await createJobs(rpc).command(user, { agent: message.agentId ?? atlasId, ...at }, job, computer.id);
+        continue;
+      } catch { /* lands below, for Run */ }
+    }
+    await storedThread(user, (data) => ran(data, at, job, { failed: refused ?? `Couldn't ask ${computer.name}. Try again.` }));
+  }
+}
+
+/**
+ * Your Run of a command (D86), from any device: saved on its proposal in the stored workspace, then queued as an
+ * approved job for its computer, whose helper hands it to the desktop app. Refused while that computer can't take it
+ * (R12) or is still on an earlier ask. Costs no reply. Answers the records it wrote, for the page to take in.
+ */
+async function askRunFor(user: string, ask: RunAsk) {
+  let asked: RunAsked | undefined;
+  let records: Records | undefined;
+  try {
+    records = await storedThread(user, async (data) => {
+      try {
+        asked = askRun(data, ask);
+      } catch (cause) {
+        throw new AgentError(cause instanceof Error ? cause.message : "This command can't run now.");
+      }
+      const refused = await runRefusal(user, asked.computer) ?? (await openJob(user, "command", ask.message) ? `${asked.computer.name} is still on it.` : undefined);
+      if (refused) throw new AgentError(refused);
+      return asked.thread;
+    });
+  } catch (cause) {
+    return cause instanceof AgentError ? refuse(409, cause.message) : refuse(502, "Couldn't reach your workspace. Try again.");
+  }
+  if (!records || !asked) return refuse(502, "Your workspace couldn't be read. Try again.");
+  const { computer, job, agentId } = asked;
+  try {
+    await createJobs(rpc).command(user, { agent: agentId, thread: ask.thread, message: ask.message }, job, computer.id);
+  } catch {
+    const failed = `Couldn't ask ${computer.name}. Try again.`;
+    await storedThread(user, (data) => ran(data, ask, job, { failed })).catch(() => undefined);
+    return refuse(502, failed);
+  }
+  return json({ records });
+}
+
+/** What a computer did with a command job it holds (D86), landed on its proposal; a command job asks nothing else. */
+async function ranOn(user: string, worker: string, job: { id: string; thread_id: string; message_id: string; request: unknown }, outcome: RunOutcome) {
+  const order = runJobOf(requestText(job.request));
+  if (!order) return refuse(409, "This computer doesn't hold that job.");
+  const jobs = createJobs(rpc, worker);
+  const failed = "failed" in outcome ? outcome.failed : undefined;
+  try {
+    await storedThread(user, (data) => ran(data, { thread: job.thread_id, message: job.message_id }, order, outcome));
+    await jobs.finish(job.id, failed ? "failed" : "done", failed);
+    return json({ said: failed ? "failed" : "unlisted" in outcome ? "unlisted" : "ran" });
+  } catch (cause) {
+    await jobs.finish(job.id, "failed", "What it did couldn't be saved in your workspace.").catch(() => undefined);
+    console.warn(`command not landed: ${cause instanceof Error ? cause.message.slice(0, 120) : "unexpected"}`);
+    return refuse(502, "What it did couldn't be saved in your workspace.");
+  }
+}
+
+/** The account's computers with commands on (D86), which a command may name, when this request offers `run_command`. */
+const runnable = async (user: string, snapshot: Snapshot) => snapshot.commands.some((command) => command.name === "run_command")
+  ? (await computersOf(user, "&commands=is.true")).map(({ id, name }) => ({ id, name })) : [];
 
 /** "Test" in Settings or an agent's Profile: proves the stored key, address and model answer, without any workspace content. */
 async function testOwnModel(userId: string, choice: Pick<Snapshot, "model" | "effort">) {
@@ -361,7 +451,8 @@ async function runJobOnce(run: JobRunOf): Promise<string> {
     },
     // A page still reading gets what landed; when the account refused it, the page posts the failure itself.
     async land(answer) {
-      const landed = await landStored(user, land, (data) => landAway(data, land, answer, { watched: !gone() }),
+      const runs = await runnable(user, snapshot).catch(() => []);
+      const landed = await landStored(user, land, (data) => landAway(data, land, answer, { watched: !gone(), runs }),
         gone() ? { ...background && { title: (agent: string) => `${agent} finished` } } : undefined)
         .catch((cause) => { send({ error: failureOf(snapshot)(cause) }); throw cause; });
       send({ landed: landed.records });
@@ -424,9 +515,9 @@ function carryOn(body: unknown) {
 const json = (value: unknown) => new Response(JSON.stringify(value), { headers: { ...cors, "Content-Type": "application/json" } });
 
 /** `user`'s computers that also match `filter` (PostgREST, such as `&search=is.true`), oldest first, read with the service role. */
-async function computersOf(user: string, filter = ""): Promise<{ id: string; name: string; tidy?: boolean; last_seen?: string | null }[]> {
+async function computersOf(user: string, filter = ""): Promise<{ id: string; name: string; tidy?: boolean; commands?: boolean; last_seen?: string | null }[]> {
   const key = env("SUPABASE_SERVICE_ROLE_KEY");
-  const rows = await fetch(`${supabaseUrl}/rest/v1/computers?select=id,name,tidy,last_seen&user_id=eq.${encodeURIComponent(user)}${filter}&order=created_at`, {
+  const rows = await fetch(`${supabaseUrl}/rest/v1/computers?select=id,name,tidy,commands,last_seen&user_id=eq.${encodeURIComponent(user)}${filter}&order=created_at`, {
     headers: { apikey: key, Authorization: `Bearer ${key}` } }).then((response) => response.ok ? response.json() : Promise.reject(new Error(`computers: ${response.status}`)));
   return Array.isArray(rows) ? rows : [];
 }
@@ -489,9 +580,10 @@ async function computerAsk(token: string, text: string) {
   const job = rows[0];
   if (!job || job.user_id !== computer.user || job.worker !== worker || job.state !== "running") return refuse(409, "This computer doesn't hold that job.");
   if (job.kind === "tidy") return "tidied" in ask ? tidiedOn(computer.user, worker, job, ask.tidied) : refuse(409, "A tidy job asks nothing else.");
+  if (job.kind === "command") return "ran" in ask ? ranOn(computer.user, worker, job, ask.ran) : refuse(409, "A command job asks nothing else.");
   const snapshot = parseSnapshot(requestText(job.request));
   const land = snapshot?.land;
-  if (!snapshot || !land || "tidied" in ask) return refuse(409, "This computer doesn't hold that job.");
+  if (!snapshot || !land || "tidied" in ask || "ran" in ask) return refuse(409, "This computer doesn't hold that job.");
   const jobs = createJobs(rpc, worker);
   if ("progress" in ask) return json({ ok: await jobs.progress(ask.job, ask.progress) });
   // A file the job asked for is on another of the account's computers (D84): it waits for that one, its request saying
@@ -508,8 +600,10 @@ async function computerAsk(token: string, text: string) {
     try {
       // A tidy or a place a reply learned may be on another computer it searched (D84), named by that computer's name.
       const computers = "land" in ask ? (await computersOf(computer.user).catch(() => [])).map(({ id, name }) => ({ id, name })) : [];
+      // A command may name any of the account's computers with commands on (D86).
+      const runs = "land" in ask ? await runnable(computer.user, snapshot).catch(() => []) : [];
       const landed = "land" in ask
-        ? await landStored(computer.user, land, (data) => landAway(data, land, ask.land, { ranOn: { id: computer.id, name: computer.name }, computers }),
+        ? await landStored(computer.user, land, (data) => landAway(data, land, ask.land, { ranOn: { id: computer.id, name: computer.name }, computers, runs }),
           { title: (agent) => `${agent} finished` })
         : await landStored(computer.user, land, (data) => failAway(data, land, failed!), { title: (agent) => `${agent} couldn't finish` });
       await jobs.finish(ask.job, failed ? "failed" : "done", failed);
@@ -565,6 +659,9 @@ Deno.serve(async (request) => {
   // Your Apply or Undo of a tidy (D79): no reply, a job for its computer.
   const tidy = tidyAskIn(text);
   if (tidy) return askTidyFor(user.id, tidy);
+  // Your Run of a command (D86): no reply, a job for its computer.
+  const run = runAskIn(text);
+  if (run) return askRunFor(user.id, run);
   const snapshot = parseSnapshot(text);
   if (!snapshot) return refuse(400, "That request was too large or malformed.");
   // A resumed leg (D47) continues an admitted reply: its token is checked and claimed instead of another reply.
@@ -588,7 +685,12 @@ Deno.serve(async (request) => {
   // Tidying (D79) only where that computer has it on.
   const tidies = !!search && searching.some((computer) => computer.id === search.id && computer.tidy === true);
   // Where a job runs (D84) is the function's to say: one a browser sends is dropped.
-  const unpaused: Snapshot = withTidy(search ? { ...kept, search, at: undefined, images: undefined } : { ...kept, search: undefined, at: undefined }, tidies);
+  const placed: Snapshot = withTidy(search ? { ...kept, search, at: undefined, images: undefined } : { ...kept, search: undefined, at: undefined }, tidies);
+  // Commands (D86) only for the account's computers with them on, by name.
+  const unpaused = withRuns(placed, (await runnable(user.id, placed).catch((cause) => {
+    console.warn(`computers: ${String(cause).slice(0, 120)}`);
+    return [];
+  })).map((computer) => computer.name));
   const admitted = claims ? await admission.resume(user.id, claims.nonce) : await admission.admit(user.id, background ? "background" : "reply");
   if ("error" in admitted) return refuse(admitted.status, admitted.error);
   // Every chat reply and hand-off is a job (D76), stored with what it was asked and claimed by this run. A leg that

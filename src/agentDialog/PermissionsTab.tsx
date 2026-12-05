@@ -41,9 +41,9 @@ export function PermissionsTab({ draft, data, atlas, onChange }: {
             onClick={() => onChange({ writeMode: mode })}>{icon}{label}</button>
         ))}
       </div>
-      <p className="agent-hint">{!(["see-tasks", "add-tasks", "arrange-pages", "tidy-files"] as const).some((id) => canUse(draft, id))
-        ? "See tasks, Add tasks, Arrange pages and Tidy files are off, so there's nothing for them to change."
-        : draft.writeMode === "full" ? "Does it, with an Undo in their chat." : "Suggests it. Nothing changes until you tap Apply."}</p>
+      <p className="agent-hint">{!(["see-tasks", "add-tasks", "arrange-pages", "tidy-files", "run-commands"] as const).some((id) => canUse(draft, id))
+        ? "See tasks, Add tasks, Arrange pages, Tidy files and Run commands are off, so there's nothing for them to change."
+        : draft.writeMode === "full" ? "Does it, with an Undo in their chat. Commands run only from a computer's allow list." : "Suggests it. Nothing changes until you tap Apply."}</p>
       {atlas?.flagged.includes("proactive") && draft.writeMode === "full" && <p className="atlas-flag">Atlas made them proactive{atlas.why ? `: ${atlas.why}` : "."}</p>}
     </section>
     <ToolSections isOn={(id) => canUse(draft, id)} disabled={draft.id === atlasId} onChange={(id, on) => {

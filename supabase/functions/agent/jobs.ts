@@ -10,6 +10,7 @@ import type { Rpc } from "./admission.ts";
 import type { Land, Snapshot, Turn } from "./logic.ts";
 import type { ToolUse } from "../../../src/model.ts";
 import type { TidyJob } from "../../../src/tidying.ts";
+import type { RunJob } from "../../../src/running.ts";
 
 export type JobKind = "reply" | "handoff";
 /** What a long job's runs so far left the next (D76): the model's turns, what they read (D81) and how long they ran. */
@@ -46,6 +47,8 @@ export type Jobs = {
   finish(id: string, state: "done" | "failed", error?: string): Promise<unknown>;
   /** Queues a tidy's Apply or Undo (D79) for the computer it moves files on, where its helper claims it; not claimed here. */
   tidy(user: string, at: { agent: string; thread: string; message: string }, job: TidyJob, computer: string): Promise<string>;
+  /** Queues a command (D86) for the computer it runs on, where its helper claims it; not claimed here. */
+  command(user: string, at: { agent: string; thread: string; message: string }, job: RunJob, computer: string): Promise<string>;
 };
 
 export function createJobs(rpc: Rpc, worker = `server:${crypto.randomUUID()}`): Jobs {
@@ -66,6 +69,8 @@ export function createJobs(rpc: Rpc, worker = `server:${crypto.randomUUID()}`): 
     progress: (id, step) => rpc("job_progress", { p_job: id, p_worker: worker, p_progress: step }),
     finish: (id, state, error) => rpc("finish_job", { p_job: id, p_worker: worker, p_state: state, p_error: error ?? null }),
     tidy: async (user, at, job, computer) => await rpc("create_job", { p_user: user, p_kind: "tidy", p_agent: at.agent, p_thread: at.thread,
+      p_message: at.message, p_request: JSON.stringify(job), p_runs_on: `computer:${computer}` }) as string,
+    command: async (user, at, job, computer) => await rpc("create_job", { p_user: user, p_kind: "command", p_agent: at.agent, p_thread: at.thread,
       p_message: at.message, p_request: JSON.stringify(job), p_runs_on: `computer:${computer}` }) as string,
   };
 }

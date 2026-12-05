@@ -9,10 +9,11 @@ export type JobState = "waiting" | "running" | "done" | "failed";
  * One job as the account may read it: whose answer (`agentId`), where it lands, where it may run or waits (`runsOn`:
  * `server`, `device:…` while a reply waits for the files of the device that asked, `computer:<id>` once it reads a
  * folder on one of the account's computers, D77). A `tidy` (D79) is your Apply or Undo of a tidy on the agent's
- * message it names, waiting for the computer its files are on.
+ * message it names, waiting for the computer its files are on, and a `command` (D86) a command for the computer it
+ * runs on.
  */
 export type Job = {
-  id: string; kind: "reply" | "handoff" | "tidy"; agentId: string; threadId: string; messageId: string; runsOn: string; state: JobState;
+  id: string; kind: "reply" | "handoff" | "tidy" | "command"; agentId: string; threadId: string; messageId: string; runsOn: string; state: JobState;
   progress?: string; error?: string; runs: number; createdAt: string; endedAt?: string;
 };
 
@@ -33,15 +34,16 @@ export function jobsOf(rows: Record<string, unknown>[]): Job[] {
     const state = text(row.state), createdAt = text(row.created_at);
     if (!id || !agentId || !threadId || !messageId || !state || !states[state] || !createdAt) return [];
     const progress = text(row.progress), error = text(row.error), endedAt = text(row.ended_at);
-    return [{ id, kind: row.kind === "handoff" || row.kind === "tidy" ? row.kind : "reply", agentId, threadId, messageId, runsOn: text(row.runs_on) ?? "server",
+    return [{ id, kind: row.kind === "handoff" || row.kind === "tidy" || row.kind === "command" ? row.kind : "reply", agentId, threadId, messageId,
+      runsOn: text(row.runs_on) ?? "server",
       state: state as JobState, runs: typeof row.runs === "number" ? row.runs : 0, createdAt,
       ...progress && { progress }, ...error && { error }, ...endedAt && { endedAt } }];
   });
 }
 
 export const isOpen = (job: Job) => job.state === "waiting" || job.state === "running";
-/** An open reply or hand-off: its agent is at work on it. A tidy (D79) waits for a computer, not for the agent. */
-export const isAnswering = (job: Job) => job.kind !== "tidy" && isOpen(job);
+/** An open reply or hand-off: its agent is at work on it. A tidy (D79) or a command (D86) waits for a computer, not for the agent. */
+export const isAnswering = (job: Job) => job.kind !== "tidy" && job.kind !== "command" && isOpen(job);
 
 /**
  * What a job waits for when it can't go on here: the files on the device that asked (D47), or the computer its folder

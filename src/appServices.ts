@@ -17,6 +17,7 @@ import type { NavigationHistory, SessionStore } from "./workbench.ts";
 import type { WorkspaceStore } from "./workspace.ts";
 import type { Records } from "./records.ts";
 import type { TidyAsk } from "./tidying.ts";
+import type { RunAsk } from "./running.ts";
 import type { WorkbenchShellHandle } from "./ui.ts";
 
 const stored = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -27,11 +28,13 @@ const stored = (key: string) => { try { return localStorage.getItem(key); } catc
  * Signed in, `readJobs` reads the account's jobs (agents-design D76): the Room follows them, and the workspace reloads
  * when one ends, for what it landed, or starts for a message asked on another device, so it shows here on its way.
  * In the desktop app (D77), which lives on in the tray, it watches while hidden too, and a job that ends while the
- * window is hidden says so in a notification. `tidy` asks the account to Apply or Undo a tidy (D79).
+ * window is hidden says so in a notification. `tidy` asks the account to Apply or Undo a tidy (D79), and `run` to run a
+ * command (D86).
  */
-export function createAppServices({ store, engine, sessions, history, signedIn = false, portrait, away = null, tidy = null, readJobs, offers }: {
+export function createAppServices({ store, engine, sessions, history, signedIn = false, portrait, away = null, tidy = null, run = null, readJobs, offers }: {
   store: WorkspaceStore; engine: AgentEngine; sessions: SessionStore; history: NavigationHistory;
   signedIn?: boolean; portrait?: string; away?: Away | null; tidy?: ((ask: TidyAsk) => Promise<Records>) | null;
+  run?: ((ask: RunAsk) => Promise<Records>) | null;
   readJobs?: (path: string) => Promise<Record<string, unknown>[]>;
   /** Connections this build offers (D83), so an agent may ask for one in a chat. */
   offers?: AgentRequest["offers"];
@@ -46,6 +49,8 @@ export function createAppServices({ store, engine, sessions, history, signedIn =
     const agent = workbench.getSnapshot().data?.agents.find((item) => item.id === job.agentId)?.name ?? "Your agent";
     if (job.kind === "tidy") return void desktop?.notify(job.state === "done" ? `${agent}'s tidy is done` : `${agent}'s tidy didn't run`,
       job.state === "done" ? "See in the chat what moved." : job.error ?? "Open the chat to try again.");
+    if (job.kind === "command") return void desktop?.notify(job.state === "done" ? `${agent}'s command is done` : `${agent}'s command didn't run`,
+      job.state === "done" ? "See in the chat what it printed." : job.error ?? "Open the chat to try again.");
     void desktop?.notify(job.state === "done" ? `${agent} finished` : `${agent} couldn't finish`,
       job.state === "done" ? `The ${job.kind === "handoff" ? "work you handed off" : "answer"} is in the chat.` : job.error ?? "Open the chat to try again.");
   };
@@ -67,6 +72,6 @@ export function createAppServices({ store, engine, sessions, history, signedIn =
     persisted: null, sharedIds: [], community: [], online: navigator.onLine, now: Date.now(), runAway: null, quietHours: null, pushState: null,
   });
   const view = createView(workbench, conversations, ui, engine, portrait);
-  const actions = new Actions(workbench, conversations, ui, view, shell, away, tidy);
+  const actions = new Actions(workbench, conversations, ui, view, shell, away, tidy, run);
   return { workbench, conversations, engine, ui, view, actions, shell, signedIn, away, jobs };
 }

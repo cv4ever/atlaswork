@@ -12,8 +12,10 @@ import { computerOf } from "./tools.ts";
 import { computerPath } from "./searches.ts";
 import { warningsOf } from "./warnings.ts";
 import { tidyOutcomeOf } from "./tidy.ts";
+import { runOutcomeOf } from "./shell.ts";
 import { searchLimits } from "./searches.ts";
 import type { TidyOutcome } from "../../../src/tidying.ts";
+import type { RunOutcome } from "../../../src/running.ts";
 import { isToolUse } from "../../../src/model.ts";
 import type { ToolUse, Usage } from "../../../src/model.ts";
 
@@ -25,6 +27,7 @@ export type ComputerAsk = { job: string } & (
   | { land: Answered }
   | { fail: string }
   | { tidied: TidyOutcome }
+  | { ran: RunOutcome }
   | { search: string }
   | { move: Move });
 
@@ -152,6 +155,10 @@ export function parseComputerAsk(text: string): ComputerAsk | null {
   if ("tidied" in body) {
     const tidied = tidyOutcomeOf(body.tidied);
     return tidied ? { job, tidied } : null;
+  }
+  if ("ran" in body) {
+    const ran = runOutcomeOf(body.ran);
+    return ran ? { job, ran } : null;
   }
   return null;
 }

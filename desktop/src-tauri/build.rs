@@ -20,6 +20,8 @@ fn main() {
             "unlink_folder",
             "set_search",
             "set_tidy",
+            "set_commands",
+            "set_allow",
             "add_search_folder",
             "remove_search_folder",
             "notify",

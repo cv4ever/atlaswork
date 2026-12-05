@@ -14,7 +14,7 @@ import { homeKey } from "../place.ts";
 import { keeperFor, pageOf } from "../workspace.ts";
 import { records } from "./define.ts";
 
-export type Source = Pick<AgentRequest, "agent" | "data" | "attached" | "routine" | "asked" | "form" | "offers" | "land" | "ranOn" | "computers">;
+export type Source = Pick<AgentRequest, "agent" | "data" | "attached" | "routine" | "asked" | "form" | "offers" | "land" | "ranOn" | "computers" | "runs">;
 export type Request = Source & { workspace: AgentWorkspace };
 export const prepare = (source: Source, workspace = agentWorkspace(source)): Request => ({ ...source, workspace });
 export const openTasks = (request: Request) => request.workspace.tasks;

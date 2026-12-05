@@ -7,7 +7,7 @@ import type { TidyOutcome } from "../../src/tidying.ts";
 function server() {
   const reported: TidyOutcome[] = [];
   const none = () => Promise.reject(new Error("a tidy job asks nothing else"));
-  const stub: Server = { model: none, see: none, outside: none, progress: none, land: none, fail: none, search: none, move: none,
+  const stub: Server = { model: none, see: none, outside: none, progress: none, land: none, fail: none, search: none, move: none, ran: none,
     tidied: async (_job, outcome) => { reported.push(outcome); } };
   return { stub, reported };
 }

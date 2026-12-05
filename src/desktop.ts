@@ -1,7 +1,8 @@
 // The desktop app's bridge (agents-design D77, desktop/src-tauri): inside Atlaswork for Windows the page can ask what
 // the app knows, pair this computer with a token the account issued, forget it, link a folder on it through the app's
-// own folder picker or unlink one, turn search on or off and edit its list (D78), turn tidying on or off (D79), and
-// show a notification. In a browser there's no bridge and `desktop` is null.
+// own folder picker or unlink one, turn search on or off and edit its list (D78), turn tidying on or off (D79), turn
+// commands on or off and edit their allow list (D86), and show a notification. In a browser there's no bridge and
+// `desktop` is null.
 export type DesktopComputer = { id: string; name: string };
 /** A folder on this computer's search list (D78): the name a match's path starts with, and where it is. */
 export type SearchFolder = { name: string; path: string };
@@ -14,8 +15,12 @@ export type SearchIndex = { files: number; texts: number; reading: boolean; at?:
  */
 export type DesktopSearch = { on: boolean; folders: SearchFolder[]; offered: SearchFolder[]; tidy: boolean; documents: boolean;
   index?: SearchIndex | null };
+/** This computer's commands (D86): whether agents may run them here, and the ones that run without your Run. */
+export type DesktopCommands = { on: boolean; allow: string[] };
 /** `windowKey` is a secret this start of the app gives only its own window (D78), to mark a request asked here. */
-export type DesktopInfo = { version: string; deviceName: string; computer: DesktopComputer | null; search: DesktopSearch; windowKey: string };
+export type DesktopInfo = { version: string; deviceName: string; computer: DesktopComputer | null; search: DesktopSearch; windowKey: string;
+  /** Absent from an app before D86. */
+  commands?: DesktopCommands };
 /** A folder linked on this computer as the app keeps it: the id the workspace names it by, its name and where it is. */
 export type LocalFolder = { id: string; name: string; path: string };
 
@@ -34,6 +39,10 @@ export const desktop = invoke ? {
   setSearch: (on: boolean) => invoke<DesktopSearch>("set_search", { on }),
   /** Needs search on and Documents on the list; losing either turns it off. */
   setTidy: (on: boolean) => invoke<DesktopSearch>("set_tidy", { on }),
+  /** Needs this computer paired. */
+  setCommands: (on: boolean) => invoke<DesktopCommands>("set_commands", { on }),
+  /** Replaces the allow list; the app refuses an entry that chains commands, and says why. */
+  setAllow: (allow: string[]) => invoke<DesktopCommands>("set_allow", { allow }),
   /** Adds one of the offered folders, by its path, or else one picked in Windows' own picker; null when cancelled. */
   addSearchFolder: (path?: string) => invoke<DesktopSearch | null>("add_search_folder", { path: path ?? null }),
   removeSearchFolder: (path: string) => invoke<DesktopSearch>("remove_search_folder", { path }),

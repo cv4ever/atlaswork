@@ -1,11 +1,11 @@
-// The cards an agent hands you in a chat (agents-design D13, D50, D53, D57, D61, D79): proposed tasks, notes, projects,
-// changes and files to tidy with Apply and Reject; an agent Atlas drafted; a question for another agent. AgentPanel
-// places them under their message. Styles: `src/styles/chat-panel.css`.
+// The cards an agent hands you in a chat (agents-design D13, D50, D53, D57, D61, D79, D86): proposed tasks, notes,
+// projects, changes, files to tidy and a command to run, with Apply (Run) and Reject; an agent Atlas drafted; a
+// question for another agent. AgentPanel places them under their message. Styles: `src/styles/chat-panel.css`.
 import { Component, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import {
   Archive, CalendarClock, CalendarDays, Check, CheckCheck, ChevronDown, CircleCheck, Clock, FileText, FolderInput, FolderOpen, LayoutGrid,
-  ListChecks, Pencil, Plus, RotateCcw, Send, Sprout, UserRoundPlus, X,
+  ListChecks, Pencil, Play, Plus, RotateCcw, Send, Sprout, SquareTerminal, UserRoundPlus, X,
 } from "lucide-react";
 import { AvatarStack } from "./AvatarStack.tsx";
 import { agentTools, routineKinds } from "./model.ts";
@@ -90,6 +90,46 @@ function TidyResult({ files, since, today, onAct }: {
   </div>;
 }
 
+/** A command to run (agents-design D86): what it is, on which computer, in which folder, and why. */
+function CommandLines({ run, pending }: { run: NonNullable<Proposal["run"]>; pending: boolean }) {
+  return <>
+    <div className="proposal-heading"><span><SquareTerminal size={14} aria-hidden="true" />{pending ? "Command to run" : "Command"}</span>
+      <span>on {run.computer.name}</span></div>
+    <pre className="proposal-command"><code>{run.command}</code></pre>
+    <small className="proposal-where">{run.why} · in {run.folder ?? "your home folder"}</small>
+  </>;
+}
+
+/**
+ * What came of a command (D86): waiting for its computer, why it couldn't run (Try again), or how it ended, with
+ * what it printed folded until opened. A wait past a day, when its job expires, offers Try again too.
+ */
+function CommandResult({ run, since, today, onRun }: { run: NonNullable<Proposal["run"]>; since?: string; today: string; onRun?: () => void }) {
+  const { computer } = run;
+  const retry = onRun && <button type="button" className="quiet-button" onClick={onRun}><RotateCcw size={14} aria-hidden="true" />Try again</button>;
+  if (run.failed) return <>
+    <div className="proposal-result" data-tone="quiet"><span><X size={14} aria-hidden="true" />{computer.name} didn't run it</span>{retry}</div>
+    <p className="inline-error" role="alert">{run.failed}</p>
+  </>;
+  if (!run.done) {
+    const asked = run.asked ?? since;
+    const stale = !!asked && daysBetween(new Date(asked).toLocaleDateString("en-CA"), today) >= 2;
+    return <div className="proposal-result" data-tone="quiet">
+      <span><Clock size={14} aria-hidden="true" />Waiting for {computer.name} to run it</span>
+      {stale && retry && <Tip label={`${computer.name} didn't get to it in a day`}>{retry}</Tip>}
+    </div>;
+  }
+  const { exit, output, ms, stopped } = run.done;
+  const took = ms < 1000 ? "under a second" : `${formatNumber(ms / 1000, { maximumFractionDigits: 1 })} s`;
+  return <>
+    <div className="proposal-result" data-tone={exit === 0 ? undefined : "quiet"}>
+      <span>{exit === 0 ? <CheckCheck size={16} aria-hidden="true" /> : <X size={14} aria-hidden="true" />}
+        {stopped ? `Stopped on ${computer.name} after 2 minutes` : exit === 0 ? `Ran on ${computer.name} in ${took}` : `Ended with ${exit ?? "an error"} on ${computer.name}`}</span>
+    </div>
+    {output ? <details className="proposal-output"><summary>What it printed</summary><pre><code>{output}</code></pre></details>
+      : <small className="proposal-where">It printed nothing.</small>}
+  </>;
+}
 /**
  * Tasks, notes, projects or changes an agent proposes, with Apply, Reject and, once applied, Undo. A proposed project
  * also offers Review, which opens the project dialog filled in to edit before Start applies it (D63), and names who
@@ -155,6 +195,7 @@ export function ProposalCard({ proposal, onOpenNote, openProject, onProposal, pl
         <ul className="proposal-projects">{plant}</ul>
       </>}
       {proposal.files && <TidyMoves files={proposal.files} pending={pending} />}
+      {proposal.run && <CommandLines run={proposal.run} pending={pending} />}
       {(!!proposal.changes?.length || !made.length && proposal.items.length > 0) && <div className={`proposal-heading${made.length || plant ? " proposal-subheading" : ""}`}>
         <span>{proposal.changes ? <Pencil size={14} aria-hidden="true" /> : <ListChecks size={14} aria-hidden="true" />}
           {proposal.changes ? pending ? "Suggested changes" : "Changes" : pending ? "Proposed tasks" : "Tasks"}</span>
@@ -196,11 +237,17 @@ export function ProposalCard({ proposal, onOpenNote, openProject, onProposal, pl
           ? <span key={domain.name}><Check size={14} aria-hidden="true" /><Emblem emoji={domain.emoji} /> {domain.name} is planted</span>
           : <Tip key={domain.name} label={domain.intention || undefined}><button type="button" className="quiet-button" disabled={!onPlant} onClick={() => onPlant?.(domain)}><Sprout size={14} aria-hidden="true" />Plant <Emblem emoji={domain.emoji} /> {domain.name}</button></Tip>)}
       </div>}
-      {proposal.status === "pending" && onProposal && (
+      {/* A full-write agent's command waits for its computer's allow list first (D86); off it, Run waits for you. */}
+      {pending && proposal.run?.trying && <div className="proposal-result" data-tone="quiet">
+        <span><Clock size={14} aria-hidden="true" />Checking {proposal.run.computer.name}'s allow list</span></div>}
+      {pending && proposal.run?.unlisted && <small className="proposal-where">Not on {proposal.run.computer.name}'s allow list, so it waits for you.</small>}
+      {pending && proposal.run?.failed && <p className="inline-error" role="alert">{proposal.run.failed}</p>}
+      {proposal.status === "pending" && onProposal && !proposal.run?.trying && (
         <div className="proposal-actions">
           {made.length > 0
             ? <Tip label={`Adds ${what}`}><button className="primary-button" onClick={() => onProposal(proposal, "apply")}><Check size={16} />{made.length === 1 ? "Start project" : `Start ${made.length} projects`}</button></Tip>
             : proposal.files ? <button className="primary-button" onClick={() => onProposal(proposal, "apply")}><FolderInput size={16} />Tidy {plural(proposal.files.moves.length, "file")}</button>
+            : proposal.run ? <button className="primary-button" onClick={() => onProposal(proposal, "apply")}><Play size={16} />Run on {proposal.run.computer.name}</button>
             : <button className="primary-button" onClick={() => onProposal(proposal, "apply")}><Check size={16} />Apply {what}</button>}
           {reviewable(proposal) && <Tip label="Open it in the project dialog to change it before it starts"><button className="quiet-button" onClick={() => onProposal(proposal, "review")}><Pencil size={14} aria-hidden="true" />Review</button></Tip>}
           <button className="reject-button" onClick={() => onProposal(proposal, "reject")}><X size={14} aria-hidden="true" />Reject</button>
@@ -213,7 +260,9 @@ export function ProposalCard({ proposal, onOpenNote, openProject, onProposal, pl
       {proposal.status === "pending" && error && <p className="inline-error" role="alert">{error}</p>}
       {proposal.status === "applied" && proposal.files && <TidyResult files={proposal.files} since={since} today={today}
         onAct={onProposal && ((action) => onProposal(proposal, action))} />}
-      {proposal.status === "applied" && !proposal.files && (() => {
+      {proposal.status === "applied" && proposal.run && <CommandResult run={proposal.run} since={since} today={today}
+        onRun={onProposal && (() => onProposal(proposal, "apply"))} />}
+      {proposal.status === "applied" && !proposal.files && !proposal.run && (() => {
         // A started project opens from its card, since Apply leaves the chat for its page (D61).
         const opens = made.flatMap((project) => { const open = openProject?.(project.id); return open ? [{ project, open }] : []; });
         return (

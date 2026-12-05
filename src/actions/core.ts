@@ -6,6 +6,7 @@ import type { Conversations } from "../conversations.ts";
 import type { WorkspaceData } from "../model.ts";
 import type { Away } from "../away.ts";
 import type { TidyAsk } from "../tidying.ts";
+import type { RunAsk } from "../running.ts";
 import type { Records } from "../records.ts";
 import type { SettingsTab, Ui, WorkbenchShellHandle } from "../ui.ts";
 import type { ViewStore } from "../view.ts";
@@ -21,9 +22,12 @@ export class ActionCore {
   protected readonly away: Away | null;
   /** Apply and Undo of a tidy (agents-design D79), through the agent function; signed in only. */
   protected readonly tidy: ((ask: TidyAsk) => Promise<Records>) | null;
+  /** Run of a command (D86), through the agent function; signed in only. */
+  protected readonly run: ((ask: RunAsk) => Promise<Records>) | null;
 
   constructor(workbench: Workbench, conversations: Conversations, ui: Ui, view: ViewStore,
-    shell: RefObject<WorkbenchShellHandle | null>, away: Away | null = null, tidy: ((ask: TidyAsk) => Promise<Records>) | null = null) {
+    shell: RefObject<WorkbenchShellHandle | null>, away: Away | null = null, tidy: ((ask: TidyAsk) => Promise<Records>) | null = null,
+    run: ((ask: RunAsk) => Promise<Records>) | null = null) {
     this.workbench = workbench;
     this.conversations = conversations;
     this.ui = ui;
@@ -31,6 +35,7 @@ export class ActionCore {
     this.shell = shell;
     this.away = away;
     this.tidy = tidy;
+    this.run = run;
   }
 
   protected get data() { return this.workbench.getSnapshot().data!; }

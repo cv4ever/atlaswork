@@ -1,0 +1,87 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { proposalOf } from "./commands.ts";
+import type { Agent, ChatMessage, Proposal, Thread, WorkspaceData } from "./model.ts";
+import { act, land } from "./proposals.ts";
+import { askRun, createRunAsk, ran, triedRuns } from "./running.ts";
+import { normalize } from "./workspace.ts";
+
+const office = { id: "5d2f1c3a-0b1e-4c2d-9e8f-7a6b5c4d3e2f", name: "Office PC" };
+const at = { thread: "agent:keeper", message: "a1" };
+const now = new Date("2026-12-05T10:05:00.000Z");
+
+/** A chat where an agent allowed to run commands (D86) answered "m1" with `git status` on Office PC, landed by its write mode. */
+function chat(writeMode: Agent["writeMode"], args: Record<string, unknown> = { computer: "office pc", command: "git status", folder: "C:\\dev\\app", why: "See what changed" }) {
+  const data = normalize(null).data;
+  const agent: Agent = { ...data.agents[0], id: "keeper", name: "Keeper", writeMode, tools: { "run-commands": true } };
+  data.agents.push(agent);
+  const proposal = proposalOf({ data, agent, land: { threadId: at.thread, messageId: "m1" }, runs: [office] }, { command: "run_command", args });
+  const asked: ChatMessage = { id: "m1", role: "user", text: "What changed in my app?", at: "2026-12-05T09:59:00.000Z" };
+  const replies = proposal ? land({ data, reply: { text: "Let's look.", proposal }, agentId: agent.id }).messages.map((said, index): ChatMessage =>
+    ({ ...said, id: `a${index + 1}`, role: "agent", agentId: agent.id, replyTo: "m1", at: "2026-12-05T10:00:00.000Z" })) : [];
+  const thread: Thread = { id: at.thread, messages: [asked, ...replies], read: 0, attachedNoteId: null };
+  data.threads.push(thread);
+  return { data, proposal: replies[0]?.proposal, text: replies[0]?.text };
+}
+const withThread = (data: WorkspaceData, thread: Thread) => ({ ...data, threads: data.threads.map((item) => item.id === thread.id ? thread : item) });
+const runOf = (thread: Thread) => thread.messages.find((message) => message.id === at.message)!.proposal!;
+
+test("a command lands bound to the computer it names, and only to one of the account's with commands on (D86)", () => {
+  const { proposal } = chat("propose");
+  assert.deepEqual(proposal?.run, { computer: office, command: "git status", folder: "C:\\dev\\app", why: "See what changed" });
+  assert.equal(chat("propose", { computer: "Laptop", command: "git status", why: "x" }).proposal, undefined, "a computer without commands on gets none");
+  assert.equal(chat("propose", { computer: "Office PC", command: "git status\nRemove-Item x", why: "x" }).proposal, undefined, "nor a second line");
+});
+
+test("a propose-only agent's command waits for Run; a full-write agent's goes to its computer's allow list first (D86)", () => {
+  const asking = chat("propose");
+  assert.equal(asking.proposal?.status, "pending");
+  assert.equal(asking.proposal?.run?.trying, undefined);
+  assert.match(asking.text ?? "", /Nothing runs until you approve/);
+  const proactive = chat("full");
+  assert.equal(proactive.proposal?.status, "pending", "it never lands as applied: nothing ran yet");
+  assert.equal(proactive.proposal?.run?.trying, true);
+  assert.match(proactive.text ?? "", /if it's on that computer's allow list/);
+  assert.deepEqual(triedRuns(proactive.data.threads.at(-1)!, "m1").map((message) => message.id), ["a1"]);
+  assert.deepEqual(triedRuns(proactive.data.threads.at(-1)!, "m1", proactive.data.threads.at(-1)!.messages), [], "not one an earlier landing queued");
+  assert.deepEqual(triedRuns(asking.data.threads.at(-1)!, "m1"), [], "nor a propose-only agent's");
+});
+
+test("off the allow list it waits for Run, which approves it from any device and asks the computer again, approved (D86)", () => {
+  const { data, proposal } = chat("full");
+  const tried = ran(data, at, { proposal: proposal!.id, command: "git status", approved: false }, { unlisted: true })!;
+  assert.deepEqual([runOf(tried).status, runOf(tried).run?.trying, runOf(tried).run?.unlisted], ["pending", undefined, true]);
+  const asked = askRun(withThread(data, tried), { ...at, proposal: proposal!.id }, now);
+  assert.equal(runOf(asked.thread).status, "applied");
+  assert.deepEqual([runOf(asked.thread).run?.unlisted, runOf(asked.thread).run?.asked], [undefined, now.toISOString()]);
+  assert.deepEqual(asked.job, { proposal: proposal!.id, command: "git status", folder: "C:\\dev\\app", approved: true });
+  assert.deepEqual([asked.computer, asked.agentId], [office, "keeper"]);
+  const lost = withThread({ ...data, agents: data.agents.map((agent) => agent.id === "keeper" ? { ...agent, tools: {} } : agent) }, tried);
+  assert.throws(() => askRun(lost, { ...at, proposal: proposal!.id }), "an agent that lost Run commands can't have it run");
+});
+
+test("what it printed lands on the card once, a failure offers Try again, and a command can't be undone (D86)", () => {
+  const { data, proposal } = chat("propose");
+  const asked = askRun(data, { ...at, proposal: proposal!.id }, now);
+  const done = ran(withThread(data, asked.thread), at, asked.job, { exit: 1, output: "fatal: not a git repository", ms: 140 })!;
+  assert.deepEqual(runOf(done).run?.done, { exit: 1, output: "fatal: not a git repository", ms: 140 });
+  assert.throws(() => askRun(withThread(data, done), { ...at, proposal: proposal!.id }), /already ran it/);
+  const failed = ran(withThread(data, asked.thread), at, asked.job, { failed: "Commands are off on this computer." })!;
+  assert.deepEqual([runOf(failed).status, runOf(failed).run?.failed], ["applied", "Commands are off on this computer."]);
+  const again = askRun(withThread(data, failed), { ...at, proposal: proposal!.id }, now);
+  assert.equal(runOf(again.thread).run?.failed, undefined, "Try again clears why it failed");
+  const message = { agentId: "keeper", proposal: runOf(done) as Proposal };
+  assert.throws(() => act(withThread(data, done), message, null, "undo"), /can't be undone/);
+  assert.equal(ran(data, at, { ...asked.job, proposal: "other" }, { unlisted: true }), undefined, "a command no longer there lands nothing");
+});
+
+test("the page's Run goes to the agent function and takes back the records it wrote, or its refusal (D86)", async () => {
+  const bodies: string[] = [];
+  const ask = createRunAsk(async (body) => {
+    bodies.push(body);
+    return bodies.length === 1 ? Response.json({ records: { puts: [["thread:t", {}]], deletes: [] } }) : Response.json({ error: "Commands are off on Office PC." }, { status: 409 });
+  });
+  assert.deepEqual(await ask({ ...at, proposal: "p" }), { puts: [["thread:t", {}]], deletes: [] });
+  assert.deepEqual(JSON.parse(bodies[0]), { run: { ...at, proposal: "p" } });
+  await assert.rejects(ask({ ...at, proposal: "p" }), /Commands are off on Office PC/);
+});

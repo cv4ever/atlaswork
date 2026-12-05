@@ -1,18 +1,21 @@
 // Atlaswork on Windows (agents-design D77): the hosted app in a window that closes to the tray and starts at Windows
-// sign-in, so agents can keep working on this computer. The hosted app reaches ten commands, from its own origin only
+// sign-in, so agents can keep working on this computer. The hosted app reaches twelve commands, from its own origin only
 // (capabilities/app.json), or from this computer's dev server instead when settings.json names one (`dev_url`), for
 // the dev-only ChatGPT plan: what this app knows (`desktop_info`), pairing this computer with a token the account issued
 // (`pair`, kept in Windows Credential Manager, after a native confirmation a page can't click for you), forgetting it
 // (`unpair`), linking a folder through Windows' own picker and unlinking it (`link_folder`, `unlink_folder`), turning
 // search on or off and editing its list (`set_search`, `add_search_folder`, `remove_search_folder`, D78), turning
-// tidying on or off (`set_tidy`, D79), and a notification (`notify`). Links to anywhere else open in the default
+// tidying on or off (`set_tidy`, D79), turning commands on or off and editing their allow list (`set_commands`,
+// `set_allow`, D86), and a notification (`notify`). Links to anywhere else open in the default
 // browser. While this computer is paired, the helper (desktop/helper, a compiled Deno program beside this one) runs its
 // jobs, opening only the folders linked here and, while search is on, the ones on its search list; for a request asked
 // in this window it may ask, on its stdout, to show a file or folder it found, which this app checks again before
-// opening it in its own app (D78). A tidy job's moves come the same way (D79): this app, never the helper, checks and
-// makes them, and answers on the helper's stdin (tidy.rs). It updates itself between jobs (D85, update.rs).
+// opening it in its own app (D78). A tidy job's moves come the same way (D79), and so does a command (D86): this app,
+// never the helper, checks and makes them or runs it, and answers on the helper's stdin (tidy.rs, run.rs). It updates
+// itself between jobs (D85, update.rs).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod run;
 mod tidy;
 mod update;
 
@@ -76,6 +79,10 @@ struct Settings {
     /// Agents may tidy this computer (D79): move and rename files a search found and make their folders in Documents.
     /// Only while search is on and Documents is on the list; losing either turns it off.
     tidy: bool,
+    /// Agents may run commands here (D86): the person's Run on a card, or one on `allow` without it.
+    commands: bool,
+    /// Commands that run without the person's Run, each with its arguments (run.rs). Never leaves this computer.
+    allow: Vec<String>,
     /// Start at sign-in was set once, on the first run; after that the tray's switch decides.
     autostart_chosen: bool,
     /// The first close said the app keeps working in the tray.
@@ -146,6 +153,8 @@ fn allow_commands(app: &tauri::App, name: &str, url: &Url) -> tauri::Result<()> 
             .permission("allow-unlink-folder")
             .permission("allow-set-search")
             .permission("allow-set-tidy")
+            .permission("allow-set-commands")
+            .permission("allow-set-allow")
             .permission("allow-add-search-folder")
             .permission("allow-remove-search-folder")
             .permission("allow-notify"),
@@ -310,11 +319,12 @@ fn spawn_helper(app: &AppHandle, token: &str) -> std::io::Result<std::process::C
 }
 
 /// What a helper asks of this app on its stdout: to show a file or folder a reply found, for a request asked in this
-/// app's window (D78), or to make a tidy job's moves, or put them back (D79).
+/// app's window (D78), to make a tidy job's moves, or put them back (D79), or to run a command (D86).
 #[derive(Deserialize)]
 struct HelperAsk {
     show: Option<Shown>,
     tidy: Option<tidy::Order>,
+    run: Option<run::Order>,
 }
 #[derive(Deserialize)]
 struct Shown {
@@ -329,14 +339,21 @@ const SHOWN_TYPES: [&str; 25] = [
     "webp", "bmp", "heic", "tif", "tiff", "avif", "svg",
 ];
 
-/// Does what the helper asks, after checking it again: shows a file, dropping an ask that fails the checks, or makes a
-/// tidy's moves and tells the helper what it did.
+/// Does what the helper asks, after checking it again: shows a file, dropping an ask that fails the checks, makes a
+/// tidy's moves or runs a command (on its own thread, since it may take minutes), and tells the helper what it did.
 fn hear_helper(app: &AppHandle, stdout: ChildStdout) {
+    let answer = |app: &AppHandle, line: serde_json::Value| {
+        let _ = with_helper(app, |held| held.stdin.as_mut().map(|stdin| writeln!(stdin, "{line}")));
+    };
     for line in BufReader::new(stdout).lines().map_while(Result::ok) {
         let Ok(ask) = serde_json::from_str::<HelperAsk>(&line) else { continue };
         if let Some(order) = ask.tidy {
-            let Ok(answer) = serde_json::to_string(&serde_json::json!({ "tidied": tidy_here(app, order) })) else { continue };
-            let _ = with_helper(app, |held| held.stdin.as_mut().map(|stdin| writeln!(stdin, "{answer}")));
+            answer(app, serde_json::json!({ "tidied": tidy_here(app, order) }));
+            continue;
+        }
+        if let Some(order) = ask.run {
+            let app = app.clone();
+            std::thread::spawn(move || answer(&app, serde_json::json!({ "ran": run_here(&app, order) })));
             continue;
         }
         let Some(show) = ask.show else { continue };
@@ -484,8 +501,41 @@ fn tidy_log(app: &AppHandle) -> Option<std::path::PathBuf> {
     app.path().app_config_dir().ok().map(|dir| dir.join("tidy.json"))
 }
 
-/// Forgets this computer's token and pairing, stops its helper and deletes its search index and what its tidies moved,
-/// since no Undo can reach it any more.
+/// Where this app keeps what its commands came to (D86): `runs.json` beside its settings.
+fn runs_log(app: &AppHandle) -> Option<std::path::PathBuf> {
+    app.path().app_config_dir().ok().map(|dir| dir.join("runs.json"))
+}
+
+/// Runs a command job here (D86): only while commands are on, and one nobody approved only when the allow list has it.
+/// An order that comes again gets the answer it got.
+fn run_here(app: &AppHandle, order: run::Order) -> run::Outcome {
+    let settings = load_settings(app);
+    let job = order.job;
+    if !settings.commands || settings.computer.is_none() {
+        return run::Outcome::Failed { job, failed: "Commands are off on this computer. Turn them on in its Atlaswork window.".into() };
+    }
+    let log = runs_log(app);
+    let mut kept = log.as_deref().map(run::load).unwrap_or_default();
+    if let Some(answered) = kept.answered(&job) {
+        return answered;
+    }
+    if !order.approved && !run::allowed(&order.command, &settings.allow) {
+        return run::Outcome::Unlisted { job, unlisted: true };
+    }
+    let home = std::env::var("USERPROFILE").map(std::path::PathBuf::from).unwrap_or_else(|_| std::env::temp_dir());
+    let outcome = match run::folder(order.folder.as_deref(), &home) {
+        Ok(folder) => run::run(job, &order.command, &folder, run::LIMIT),
+        Err(failed) => run::Outcome::Failed { job, failed },
+    };
+    kept.keep(&outcome);
+    if let Some(Err(error)) = log.map(|log| run::save(&log, &kept)) {
+        eprintln!("what the command came to couldn't be kept: {error}");
+    }
+    outcome
+}
+
+/// Forgets this computer's token and pairing, stops its helper and deletes its search index, what its tidies moved,
+/// since no Undo can reach it any more, and what its commands came to. The allow list stays for a next pairing.
 fn forget(app: &AppHandle) -> Result<(), String> {
     stop_helper(app);
     match token_entry()?.delete_credential() {
@@ -496,8 +546,9 @@ fn forget(app: &AppHandle) -> Result<(), String> {
     settings.computer = None;
     settings.search = false;
     settings.tidy = false;
+    settings.commands = false;
     save_settings(app, &settings)?;
-    if let Some(log) = tidy_log(app) {
+    for log in [tidy_log(app), runs_log(app)].into_iter().flatten() {
         let _ = std::fs::remove_file(log);
     }
     // The helper holds the index open until it has stopped, which takes a moment after its stdin closes.
@@ -523,8 +574,20 @@ struct DesktopInfo {
     /// The account's computer this install is, when it's paired and its token is still here.
     computer: Option<Computer>,
     search: SearchInfo,
+    commands: CommandsInfo,
     /// This start's window key (D78), which the page sends with a request asked here.
     window_key: String,
+}
+
+/// This computer's commands (D86) as the page shows them: whether they're on, and the allow list.
+#[derive(Serialize)]
+struct CommandsInfo {
+    on: bool,
+    allow: Vec<String>,
+}
+
+fn commands_info(settings: &Settings) -> CommandsInfo {
+    CommandsInfo { on: settings.commands, allow: settings.allow.clone() }
 }
 
 /// This computer's search (D78) as the page shows it: whether it's on, its list, and the usual folders not on it yet.
@@ -630,6 +693,7 @@ fn desktop_info(app: AppHandle) -> DesktopInfo {
         version: app.package_info().version.to_string(),
         device_name: std::env::var("COMPUTERNAME").unwrap_or_default(),
         search: search_info(&app, &settings),
+        commands: commands_info(&settings),
         computer: if paired { settings.computer } else { None },
         window_key: app.state::<WindowKey>().0.clone(),
     }
@@ -741,6 +805,40 @@ fn set_tidy(app: AppHandle, on: bool) -> Result<SearchInfo, String> {
     Ok(search_info(&app, &settings))
 }
 
+/// Turns this computer's commands on or off here (D86); the page tells the account too. On needs this computer paired.
+#[tauri::command]
+fn set_commands(app: AppHandle, on: bool) -> Result<CommandsInfo, String> {
+    let settings = change_settings(&app, |settings| {
+        if on && settings.computer.is_none() {
+            return Err("Let agents work on this computer first.".into());
+        }
+        settings.commands = on;
+        Ok(())
+    })?;
+    Ok(commands_info(&settings))
+}
+
+/// Replaces this computer's allow list (D86): each entry one plain command, at most `run::ENTRIES`, without repeats.
+/// It stays on this computer; the account never sees it.
+#[tauri::command]
+fn set_allow(app: AppHandle, allow: Vec<String>) -> Result<CommandsInfo, String> {
+    let mut entries: Vec<String> = Vec::new();
+    for text in &allow {
+        let entry = run::entry(text)?;
+        if !entries.iter().any(|kept| kept.eq_ignore_ascii_case(&entry)) {
+            entries.push(entry);
+        }
+    }
+    if entries.len() > run::ENTRIES {
+        return Err(format!("Keep the list to {} commands.", run::ENTRIES));
+    }
+    let settings = change_settings(&app, |settings| {
+        settings.allow = entries;
+        Ok(())
+    })?;
+    Ok(commands_info(&settings))
+}
+
 /// Adds a folder to the search list: a usual one it offered, by its path, or else one the person picks in Windows' own
 /// picker. A folder holding listed ones takes their place; one inside a listed folder, or among Windows', programs' or
 /// apps' own, is refused. None when the person cancels.
@@ -848,6 +946,8 @@ fn main() {
             unlink_folder,
             set_search,
             set_tidy,
+            set_commands,
+            set_allow,
             add_search_folder,
             remove_search_folder,
             notify

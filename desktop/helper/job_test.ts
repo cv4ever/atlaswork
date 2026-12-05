@@ -46,6 +46,7 @@ function server(turns: Completion[], parts: Part[] = [], computers: string[] = [
     land: async (_job, answered) => { landed = answered; said.push("land"); },
     fail: async (_job, reason) => said.push(`fail ${reason}`),
     tidied: async (_job, outcome) => said.push(`tidied ${JSON.stringify(outcome)}`),
+    ran: async (_job, outcome) => said.push(`ran ${JSON.stringify(outcome)}`),
     search: async (_job, query) => { said.push(`search ${query}`); return parts; },
     move: async (_job, move) => {
       if (!computers.includes(move.to)) throw new AgentError(`${move.to} isn't another of your computers.`);

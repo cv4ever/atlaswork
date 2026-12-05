@@ -23,7 +23,7 @@
 - **Routines.** Check-ins and weekly reviews that run on the server while you're away, with push notifications.
 - **On your phone.** Installable web app with quick capture and share-to-Atlaswork.
 - **Your own AI model.** OpenRouter, OpenAI, Anthropic or any OpenAI-compatible API, on the free plan too.
-- **Windows app.** Agents search and tidy files on your computers, asked from any device.
+- **Windows app.** Agents search and tidy files on your computers, and run commands you approve, asked from any device.
 - **Google Calendar.** Optional: agents read your schedule and add events you hand them.
 
 | Agents propose, you approve | A project page |

@@ -1,6 +1,6 @@
 [package]
 name = "atlaswork-desktop"
-version = "0.6.0"
+version = "0.7.0"
 description = "Atlaswork on Windows: the hosted app in a window, kept in the tray, and agents that work on this computer (agents-design D77)."
 edition = "2021"
 publish = false

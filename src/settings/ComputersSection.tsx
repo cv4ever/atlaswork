@@ -2,16 +2,17 @@
 // it was last seen and its app version (D85), and Remove, asked first, which also forgets where agents learned things
 // are on it (D80). In the desktop app the section also pairs the computer it runs on: a name
 // and one click, then the app's own dialog confirms before it keeps the token. Once paired, that computer's own window
-// turns its search on or off and edits the list of folders agents may search there (D78), and turns tidying on or off
-// (D79), which needs Documents on that list; other devices see only whether a computer searches and tidies. In a
-// browser it shows only once the account has a computer.
+// turns its search on or off and edits the list of folders agents may search there (D78), turns tidying on or off
+// (D79), which needs Documents on that list, and turns commands on or off with the list of those that run without
+// asking (D86), which stays on that computer; other devices see only whether a computer searches, tidies and runs
+// commands. In a browser it shows only once the account has a computer.
 import { Fragment, useEffect, useState } from "react";
-import { FolderMinus, FolderPlus, Monitor, Plus, Trash2 } from "lucide-react";
+import { FolderMinus, FolderPlus, Minus, Monitor, Plus, Trash2 } from "lucide-react";
 import { useApp, useView } from "../appContext.ts";
-import { listComputers, registerComputer, removeComputer, setComputerSearch, setComputerTidy } from "../computers.ts";
+import { listComputers, registerComputer, removeComputer, setComputerCommands, setComputerSearch, setComputerTidy } from "../computers.ts";
 import type { Computer } from "../computers.ts";
 import { computerName, desktop } from "../desktop.ts";
-import type { DesktopInfo, DesktopSearch } from "../desktop.ts";
+import type { DesktopCommands, DesktopInfo, DesktopSearch } from "../desktop.ts";
 import { Tip } from "../Popups.tsx";
 import { editedAgo } from "../StatusBar.tsx";
 import { locale } from "../dates.ts";
@@ -62,6 +63,81 @@ function SearchList({ search, busy, tidying, onAdd, onRemove, onTidy }: { search
   </>;
 }
 
+/** What agents may do on another of the account's computers, as this one says it (D78, D79, D86). */
+function mayWords(computer: Computer) {
+  const may = [computer.search && (computer.tidy ? "search and tidy it" : "search it"), computer.commands && "run commands on it"].filter(Boolean);
+  return may.length ? ` · Agents may ${may.join(" and ")}` : "";
+}
+
+/**
+ * The commands that run here without your Run (D86): each with Remove, and one more to add. The app refuses one that
+ * chains commands and says why, which `onChange` reports by returning false.
+ */
+function AllowList({ allow, busy, onChange }: { allow: string[]; busy: boolean; onChange: (allow: string[]) => Promise<boolean> }) {
+  const [adding, setAdding] = useState("");
+  return <>
+    <div className="setting-row setting-row-stacked">
+      <div><strong>Run without asking</strong>
+        <p>{allow.length ? "These run as soon as an agent with full write proposes them, with anything after them. Everything else waits for your Run."
+          : "Nothing runs without your Run. Add a command that only reads, such as git status, to let it run at once."}</p></div>
+    </div>
+    {allow.map((entry) => (
+      <div className="setting-row" key={entry}>
+        <div><code>{entry}</code></div>
+        <button className="secondary-button" disabled={busy} onClick={() => void onChange(allow.filter((item) => item !== entry))}><Minus size={16} />Remove</button>
+      </div>
+    ))}
+    <form className="account-form" onSubmit={(event) => {
+      event.preventDefault();
+      if (adding.trim()) void onChange([...allow, adding.trim()]).then((kept) => { if (kept) setAdding(""); });
+    }}>
+      <input aria-label="A command that runs without asking" placeholder="git status" maxLength={200} value={adding}
+        onChange={(event) => setAdding(event.target.value)} />
+      <button className="secondary-button" disabled={busy || !adding.trim()}><Plus size={16} />Allow</button>
+    </form>
+  </>;
+}
+
+/**
+ * This computer's commands (D86): the switch, which the account follows, and while it's on the allow list. `run` is
+ * the section's, so a refusal shows where the others do.
+ */
+function CommandsHere({ here, commands, on, busy, run, onCommands, onAccount }: {
+  here: string; commands: DesktopCommands; on: boolean; busy: boolean; run: (work: () => Promise<void>, failed: string) => Promise<void>;
+  onCommands: (commands: DesktopCommands) => void; onAccount: (on: boolean) => void;
+}) {
+  const turn = (next: boolean) => run(async () => {
+    // The same order as search: on asks the account first, off stops this computer first.
+    if (next) await setComputerCommands(here, true);
+    try {
+      onCommands(await desktop!.setCommands(next));
+    } catch (cause) {
+      if (next) await setComputerCommands(here, false).catch(() => undefined);
+      throw cause;
+    }
+    if (!next) await setComputerCommands(here, false);
+    onAccount(next);
+  }, next ? "Commands weren't turned on. Try again." : "Commands weren't turned off. Try again.");
+  const allow = async (list: string[]) => {
+    let kept = false;
+    await run(async () => {
+      onCommands(await desktop!.setAllow(list));
+      kept = true;
+    }, "The list wasn't changed. Try again.");
+    return kept;
+  };
+  return <>
+    <label className="setting-row toggle-row">
+      <div><strong>Let agents run commands here</strong>
+        <p>They propose PowerShell commands that run as you, without admin rights, for up to 2 minutes, and what a command prints shows
+          in the chat. Only agents with Run commands on.</p></div>
+      <input type="checkbox" role="switch" checked={on} disabled={busy} onChange={(event) => void turn(event.target.checked)} />
+      <span className="switch" aria-hidden="true" />
+    </label>
+    {on && <AllowList allow={commands.allow} busy={busy} onChange={allow} />}
+  </>;
+}
+
 export function ComputersSection() {
   const profileName = useView((view) => view.session.profileName);
   const { workbench } = useApp();
@@ -84,6 +160,8 @@ export function ComputersSection() {
   const searching = !!here && !!info?.search.on && !!computers.find((computer) => computer.id === here)?.search;
   // Tidying (D79) likewise: this computer keeps it on only while search is on and Documents is on the list.
   const tidying = searching && !!info?.search.tidy && !!computers.find((computer) => computer.id === here)?.tidy;
+  // Commands (D86) likewise: on here and in the account. An app from before has none to show.
+  const commanding = !!here && !!info?.commands?.on && !!computers.find((computer) => computer.id === here)?.commands;
   // While search is on, the index's status is read again every few seconds, so its count moves as the helper reads.
   useEffect(() => {
     if (!searching) return;
@@ -173,7 +251,7 @@ export function ComputersSection() {
             <div><strong>{computer.name}</strong>
               <p>{computer.id === here ? "This computer · " : ""}{computer.lastSeen ? `Seen ${editedAgo(computer.lastSeen, now)}` : "Not seen yet"}
                 {computer.version ? ` · Version ${computer.version}` : ""}
-                {computer.id !== here && computer.search ? computer.tidy ? " · Agents may search and tidy it" : " · Agents may search it" : ""}</p></div>
+                {computer.id !== here && mayWords(computer)}</p></div>
             {confirming !== computer.id && <button className="secondary-button" disabled={busy}
               onClick={() => setConfirming(computer.id)}><Trash2 size={16} />Remove…</button>}
           </div>
@@ -188,6 +266,9 @@ export function ComputersSection() {
             </label>
             {searching && <SearchList search={info.search} busy={busy} tidying={tidying} onAdd={(path) => void addFolder(path)}
               onRemove={(path) => void removeFolder(path)} onTidy={(on) => void tidyHere(on)} />}
+            {info.commands && <CommandsHere here={computer.id} commands={info.commands} on={commanding} busy={busy} run={run}
+              onCommands={(commands) => setInfo({ ...info, commands })}
+              onAccount={(on) => setComputers((list) => list.map((item) => item.id === computer.id ? { ...item, commands: on } : item))} />}
           </>}
           {confirming === computer.id && (
             <div className="conn-confirm" role="alertdialog" aria-labelledby={`computer-confirm-${computer.id}`}>

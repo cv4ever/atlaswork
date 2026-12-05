@@ -2,13 +2,14 @@
 // show a value an agent inherits and offer to follow it again, and the tool switches in their two sections.
 import { useId } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import { Bookmark, FileText, FolderInput, FolderOpen, Globe, LayoutGrid, ListChecks, Mail, MessagesSquare, Plus } from "lucide-react";
+import { Bookmark, FileText, FolderInput, FolderOpen, Globe, LayoutGrid, ListChecks, Mail, MessagesSquare, Plus, SquareTerminal } from "lucide-react";
 import { detailLabels, warmthLabels } from "./agentRequest.ts";
 import { agentTools, domainHues } from "./model.ts";
 import type { ToolId } from "./model.ts";
 
 export const toolIcons: Record<ToolId, ReactNode> = {
   "read-notes": <FileText size={16} />, "see-tasks": <ListChecks size={16} />, "read-files": <FolderOpen size={16} />, "tidy-files": <FolderInput size={16} />,
+  "run-commands": <SquareTerminal size={16} />,
   "add-tasks": <Plus size={16} />, "arrange-pages": <LayoutGrid size={16} />,
   remember: <Bookmark size={16} />, "ask-agents": <MessagesSquare size={16} />,
   web: <Globe size={16} />, email: <Mail size={16} />,

@@ -3,7 +3,7 @@
 // tool (supabase/functions/agent/logic.ts, `Command`), which checks the model's arguments against it. Drafts bind
 // identities in the request's Agent's Workspace; Room admits them against current records before posting, and again
 // at Apply. Link drafts are never sent. Each command is one `CommandDef` in src/commands/ (tasks, projects, agents,
-// links, show, fill, files; request.ts and define.ts are what they share), listed in `commands` below; a new agent
+// links, show, fill, files, run; request.ts and define.ts are what they share), listed in `commands` below; a new agent
 // ability is one more entry there, and the function needs no change.
 import type { Command } from "../supabase/functions/agent/logic.ts";
 import type { AgentWorkspace, Handoff } from "./agentWorkspace.ts";
@@ -18,13 +18,14 @@ import { draft_email, add_to_calendar, search_web } from "./commands/links.ts";
 import { offer_choices, show_widgets, ask_calendar_access } from "./commands/show.ts";
 import { fill_project, fill_domain } from "./commands/fill.ts";
 import { tidy_files } from "./commands/files.ts";
+import { run_command } from "./commands/run.ts";
 import { prepare } from "./commands/request.ts";
 import type { Source, Request } from "./commands/request.ts";
 
 const commands: Record<string, CommandDef> = {
   propose_tasks, propose_project, sort_capture, complete_tasks, reschedule_tasks, plan_day, move_tasks, arrange_page, review_changes,
   propose_agent, propose_my_setup, draft_email, add_to_calendar, search_web, ask_agent, offer_choices, show_widgets, ask_calendar_access,
-  fill_project, fill_domain, tidy_files,
+  fill_project, fill_domain, tidy_files, run_command,
 };
 
 /**

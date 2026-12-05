@@ -4,6 +4,7 @@
 import { requestText } from "../../supabase/functions/agent/jobs.ts";
 import { tidyJobOf, tidyOutcomeOf } from "../../supabase/functions/agent/tidy.ts";
 import type { TidyJob, TidyOutcome } from "../../src/tidying.ts";
+import { relay } from "./app.ts";
 import type { Claimed, Server } from "./job.ts";
 
 /** How long the helper waits for the app to make the moves. */
@@ -24,21 +25,8 @@ export async function runTidy(job: Claimed, server: Server, app: App): Promise<s
 }
 
 /**
- * The app on the helper's pipes: `ask` writes a job's order as one JSON line (`{"tidy": …}`) and waits for its answer,
- * which `heard` takes from a stdin line (`{"tidied": {"job": …, …}}`); an answer that never comes fails after `ms`.
+ * The app on the helper's pipes for tidies (app.ts): a job's order goes out as `{"tidy": …}` and its answer comes back
+ * in a stdin line `{"tidied": {"job": …, …}}`.
  */
-export function appOn(write: (line: string) => void, ms = answerMs): { ask: App; heard(value: unknown): void } {
-  const waiting = new Map<string, (outcome: TidyOutcome) => void>();
-  return {
-    ask: (job, order) => new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { waiting.delete(job); reject(new Error("no answer")); }, ms);
-      waiting.set(job, (outcome) => { clearTimeout(timer); waiting.delete(job); resolve(outcome); });
-      write(JSON.stringify({ tidy: { job, ...order } }));
-    }),
-    heard(value) {
-      const job = typeof value === "object" && value !== null ? (value as { job?: unknown }).job : undefined;
-      const outcome = tidyOutcomeOf(value);
-      if (typeof job === "string" && outcome) waiting.get(job)?.(outcome);
-    },
-  };
-}
+export const appOn = (write: (line: string) => void, ms = answerMs): { ask: App; heard(value: unknown): void } =>
+  relay<TidyJob, TidyOutcome>(write, "tidy", tidyOutcomeOf, ms);

@@ -63,8 +63,10 @@ export const addedWords = (proposal: Pick<Proposal, "items" | "notes" | "project
 };
 /** "3 files", "one file": how many files a tidy (D79) moves. */
 export const filesWord = (count: number) => `${count} ${count === 1 ? "file" : "files"}`;
-/** "a domain and 3 changes", "2 tasks and a note", "3 files on Office PC": what a proposal's Apply does, as its card and the Logbook say it. */
-export const proposalWords = (proposal: Pick<Proposal, "items" | "notes" | "projects" | "plant" | "changes" | "files">) => proposal.files
+/** "a domain and 3 changes", "2 tasks and a note", "3 files on Office PC", "a command on Laptop": what a proposal's Apply does, as its card and the Logbook say it. */
+export const proposalWords = (proposal: Pick<Proposal, "items" | "notes" | "projects" | "plant" | "changes" | "files" | "run">) => proposal.run
+  ? `a command on ${proposal.run.computer.name}`
+  : proposal.files
   ? `${filesWord(proposal.files.moves.length)} on ${proposal.files.computer.name}`
   : proposal.changes
   ? [proposal.plant && "a domain", proposal.changes.length && `${proposal.changes.length} ${proposal.changes.length === 1 ? "change" : "changes"}`].filter(Boolean).join(" and ")
@@ -102,9 +104,11 @@ const appliedWords = (made: Proposal) => made.files ? `I'll tidy ${filesWord(mad
 /**
  * Full write mode applies at once with Undo; source drift leaves it pending, never partially applied. An agent draft
  * always waits for its review (D57), and so does a domain planted with a project or a project someone joins to lead,
- * since they join the crew (D61).
+ * since they join the crew (D61). A command (D86) has no Undo, so it stays pending: a full-write agent's goes to its
+ * computer at once (`trying`), which runs it only if its own allow list has it.
  */
 function settle(data: WorkspaceData, agent: Agent, proposal: Proposal): { proposal: Proposal; change: Change } {
+  if (agent.writeMode === "full" && proposal.run) return { proposal: { ...proposal, run: { ...proposal.run, trying: true } }, change: { data, changes: {} } };
   if (agent.writeMode === "full" && !proposal.agent && !proposal.plant && !proposal.lead) {
     try {
       return { proposal: { ...proposal, status: "applied" }, change: applyProposal(data, proposal) };
@@ -205,6 +209,8 @@ function landDraft({ data, reply, agentId, attachedNoteId, proactive = false }: 
   const settled = settle(data, agent, now);
   const made = settled.proposal;
   const outcome = made.status === "applied" ? appliedWords(made) : made.agent ? "Nothing changes until you review and save it."
+    : made.run?.trying ? `It runs on ${made.run.computer.name} if it's on that computer's allow list; otherwise it waits for your Run.`
+    : made.run ? "Nothing runs until you approve."
     : made.files ? "Nothing moves until you approve." : "Nothing changes until you approve.";
   return {
     messages: [{ text: `${reply.text} ${outcome}`.trim(), proposal: made, ...links && { links }, ...display && { display } }, ...later ? [later] : []],
@@ -222,6 +228,8 @@ export function act(data: WorkspaceData, message: Pick<ChatMessage, "agentId"> &
   if (action === "apply") admitProposal(data, proposal, message.agentId ?? atlasId, attachedNoteId);
   // A tidy (D79) changes no records: its files move on its computer, and only what moved can be put back.
   if (action === "undo" && proposal.files) throw new Error("Nothing to undo: those files haven't moved.");
+  // A command (D86) can't be taken back.
+  if (action === "undo" && proposal.run) throw new Error("A command can't be undone.");
   const change = action === "apply" ? applyProposal(data, proposal) : action === "undo" ? undoProposal(data, proposal) : { data, changes: {} };
   return { proposal: { ...proposal, status: action === "apply" ? "applied" : action === "reject" ? "rejected" : "undone" }, change };
 }

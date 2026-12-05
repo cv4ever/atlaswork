@@ -106,6 +106,8 @@ export function promptParts(snapshot: Snapshot, texts: PromptTexts = { rules: gr
       : `computer ${snapshot.search.name}` }),
     // Without tidy_files (D79: off on that computer or for this agent), it says it can't rather than pretend it will.
     snapshot.search && !snapshot.commands.some((command) => command.name === "tidy_files") && line("workspace", "noTidy", { computer: snapshot.search.name }),
+    // Without run_command (D86: no computer has commands on), it says it can't rather than pretend it will.
+    snapshot.noRuns && line("workspace", "noRuns", {}),
     // Asked in that computer's own window (D78): what a reply found there may be shown on its screen.
     showsHere(snapshot) && line("workspace", "showHere", { computer: computerOf(snapshot)!.name }),
     // A new workspace (D35): nothing to look up yet, so the first value is sorting what the person says into tasks.

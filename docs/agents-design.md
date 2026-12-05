@@ -1348,6 +1348,32 @@ Agreed on 2026-10-19 and built the same day (simulated replies). Decisions are n
   Still to prove: Carlos installs 0.6.0 by hand once on each computer, and each updates itself to 0.6.1 and reports it in Settings → Computers.
   What's new gets no line until someone besides Carlos can install the app, as for D77, D79, D80 and D84.
   **Not in the first version.** Windows code signing, a minimum version the server enforces, rollbacks other than publishing a newer version, and delta updates.
+- **D86 Agents run commands on a computer** (2026-12-05, decided; first slice built the same day: Carlos wants agents to do real work on his computers, chosen over a per-agent "Run on" picker, an Android worker and macOS or Linux builds in a brainstorm on running agents on all his devices).
+  Extends D77 and D79, and supersedes R11's "never add a shell": Carlos chose the shell knowing it.
+  **What.** A `run_command` tool: the agent proposes one PowerShell command on a named computer, with a working folder and why.
+  It runs as the person, without admin rights, with a time limit and an output cap, and its output lands on the proposal's card.
+  A command has no Undo, so approval stands in for it.
+  **Turned on twice**, as tidying is: a switch per computer in its own window ("Let agents run commands here"), so the service refuses a computer that hasn't turned it on (R12), and a "Run commands" permission per agent, off by default except for Atlas, who has every tool (D4).
+  **The allow list.** Each computer keeps a list of commands in its own settings, edited only in its own window and never sent to the account, so the server can't widen it.
+  A full-write agent's command goes to its computer at once, which runs it only when it starts with an entry on the list and chains nothing (`;`, `&`, `|`, redirects, `$(…)`, script blocks, backticks or a new line); anything else waits for Run on the card, from any device.
+  A propose-only agent's command always waits for Run.
+  **Trust.** Approvals travel through the server in the first version, so the app runs any approved command while its switch is on: a leaked server key could approve one (R12, R14).
+  Before anyone but Carlos installs, approvals are signed with a passkey on the device that approves and the app checks the signature.
+  **Decided** (2026-12-05, Carlos chose each in one form, all as recommended): the allow list on the computer, approvals relayed first and signed later, Windows first and a Linux helper for his VPS next.
+  **Plan**, each slice pushed when its checks pass.
+  1. The loop, built 2026-12-05 (migration `20261205100000_computer_commands.sql`): `computers.commands` and `set_computer_commands` say the account may send that computer commands, and a job of kind `command` carries one.
+  The agent function offers `run_command` only for the account's computers with commands on, naming them (`withRuns` in `supabase/functions/agent/shell.ts`), and binds the proposal to that computer when it lands (`Proposal.run`).
+  Run from any device goes to the function (`{"run": …}`, `askRun` in `src/running.ts`), which refuses a removed computer, one with commands off, or one still on it, and queues the job; a full-write agent's command queues as it lands, marked as not approved.
+  The helper relays the job to the app (`desktop/helper/run.ts`), which checks the switch and, for one not approved, the allow list, then runs it in PowerShell (`desktop/src-tauri/src/run.rs`): 2 minutes at most, then the process tree is stopped, and the first 8,000 characters of its output.
+  An order that comes again gets the answer it got, so a lost report never runs a command twice.
+  The card shows the command, the computer, the folder and why, then Run and Reject; after it ran, the exit code and output; a command off the list says so beside Run.
+  Settings → Account → Computers shows the switch and the allow list in that computer's own window, and other devices "Agents may run commands on it"; the privacy notice says what is kept, and the app is version 0.7.0.
+  Checked 2026-12-05: the unit, function, helper and Rust tests, the last running real PowerShell (UTF-8 output, exit code, and a command stopped at a 1 s limit), and the card's seven states in the browser.
+  Not checked yet: the database tests and a run end to end on the local stack, since Docker's engine didn't start on Thanos that day.
+  2. Output back to the agent: Run then continues the reply with the output, so the agent can go on from it.
+  3. Signed approvals: a passkey per approving device, checked by the app, before anyone but Carlos installs.
+  4. A Linux helper for an always-on server: the helper alone, paired from a terminal and run as a systemd service.
+  **Not in the first version.** Commands that ask for input, admin rights, a per-agent or per-task choice of computer beyond the tool's argument, and commands on a phone.
 
 ### Routines
 
@@ -1461,8 +1487,12 @@ Agreed and built 2026-10-21.
   The privacy notice (`landing/privacy.html`, "People you keep", 2026-11-21) says that what you keep about someone reaches the model like any note an agent reads, and asks you to keep only what they would expect.
 - **R11** Agents acting on a real computer (D78) turn an instruction planted in a file, a page or an email from a bad proposal into a real action.
   The warning comes from code (D79, built first, on what a reply reads and writes), tidying waits for the person per write mode and has Undo, and a trusted helper comes later.
-  Watch how often warnings show, and on what, and tidying's Undos before widening the abilities, and never add a shell.
+  Watch how often warnings show, and on what, and tidying's Undos before widening the abilities.
+  Since D86 agents may also run commands, which have no Undo: the allow list and Run on the card bound them (R14).
 - **R12** The desktop app's credential (D77) lets the server send work to a person's computer, so a leaked server key reaches every connected computer.
   Each computer's credential is scoped and revocable, and the service refuses any ability its computer hasn't turned on.
 - **R13** The desktop app's update key (D85) can put code on every installed computer: with it and write access to the updates bucket, someone could publish their own update.
   The key and its password stay in Bitwarden and only the release reads them, the bucket takes writes from the service role alone, and the app installs only what that key signed.
+- **R14** Commands (D86) can do anything the person can on that computer, and an instruction planted in a file or page can steer which one an agent proposes.
+  Nothing off the computer's own allow list runs without Run on the card, and the list refuses chained commands; the scam warnings (D79) still show above the reply.
+  Until approvals are signed (D86 slice 3), a leaked server key could approve any command on a computer with commands on, so the switch stays off on computers someone else uses.

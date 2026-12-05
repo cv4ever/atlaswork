@@ -81,6 +81,11 @@ export type AgentRequest = {
    * after its name ("Laptop: Papers/x"), so a tidy moves files there and a place it found is learned there.
    */
   computers?: { id: string; name: string }[];
+  /**
+   * The account's computers with commands on (D86), set only where the agent function lands a reply: a command is bound
+   * to the one it names, so without them nothing runs.
+   */
+  runs?: { id: string; name: string }[];
 };
 
 /**

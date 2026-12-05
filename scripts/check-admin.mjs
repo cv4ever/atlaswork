@@ -137,7 +137,7 @@ export async function checkAdmin(browser, origin) {
     await at("tools");
     await tab.waitForSelector(".admin-table tbody tr");
     result.permissions = await count(".admin-table tbody tr");
-    assert.equal(result.permissions, 11, "ten switches (Tidy files since D79) and Google Calendar");
+    assert.equal(result.permissions, 12, "eleven switches (Tidy files since D79, Run commands since D86) and Google Calendar");
     assert.match(await tab.evaluate(() => [...document.querySelectorAll(".admin-table tbody tr")].find((row) => row.textContent.startsWith("Google Calendar")).innerText), /add_to_calendar/);
 
     // Limits: nothing undescribed.

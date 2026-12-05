@@ -234,6 +234,25 @@ export type Proposal = {
     failed?: string;
     asked?: string;
   };
+  /**
+   * A command to run on one of the account's computers with commands on (agents-design D86), in PowerShell, in
+   * `folder` or the person's home folder, with why; `items` stays empty. Run asks that computer to run it, as a job
+   * (src/running.ts); `done` is what it printed and how it ended. A full-write agent's command goes at once (`trying`)
+   * and runs only if that computer's own allow list has it; else it comes back `unlisted` and waits for Run. `failed`
+   * is why the computer couldn't run the last ask, and `asked` when you last asked (ISO), so a card still waiting a day
+   * later offers Try again. A command has no Undo.
+   */
+  run?: {
+    computer: { id: string; name: string };
+    command: string;
+    folder?: string;
+    why: string;
+    trying?: true;
+    unlisted?: true;
+    done?: { exit: number | null; output: string; ms: number; stopped?: true };
+    failed?: string;
+    asked?: string;
+  };
 };
 
 /** One file a computer moved (or put back, D79), by its path as found, or why it stayed where it was. */
@@ -466,6 +485,7 @@ export const agentTools = {
   "see-tasks": { label: "See tasks", does: "see tasks", hint: "Open tasks where they look, so they can say what's next and review them.", outside: false },
   "read-files": { label: "Read files", does: "read files", hint: "Files in folders linked to projects where they look, and on a computer whose search you turned on. Never changes them.", outside: false },
   "tidy-files": { label: "Tidy files", does: "tidy files", hint: "Moves and renames files into folders in Documents, on a computer where you let agents tidy. Proactive: up to 10 at a time, with Undo. Starts off.", outside: false, off: true },
+  "run-commands": { label: "Run commands", does: "run commands", hint: "Runs PowerShell commands on a computer where you let agents run them. Only commands on that computer's allow list run without your OK. Starts off.", outside: false, off: true },
   "add-tasks": { label: "Add tasks", does: "add tasks", hint: "Suggests new tasks, 3 at a time. With See tasks, also ticks off and moves them.", outside: false },
   "arrange-pages": { label: "Arrange pages", does: "arrange pages", hint: "Suggests what a domain or project page shows. Starts off.", outside: false, off: true },
   remember: { label: "Remember", does: "remember things", hint: "Keeps lasting things you tell them, with Undo. Off: they still read what's remembered where they look.", outside: false },

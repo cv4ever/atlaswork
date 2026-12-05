@@ -19,6 +19,7 @@ import { fileTools, scanFolder } from "../../src/fileTools.ts";
 import type { FileLike, OpenFolder, PdfText } from "../../src/fileTools.ts";
 import type { ToolUse } from "../../src/model.ts";
 import type { TidyOutcome } from "../../src/tidying.ts";
+import type { RunOutcome } from "../../src/running.ts";
 import { folderOnDisk } from "./disk.ts";
 import type { Search, SearchFolder } from "./search.ts";
 
@@ -32,6 +33,8 @@ export type Server = {
   fail(job: string, reason: string): Promise<unknown>;
   /** What the app did with a tidy job (D79). */
   tidied(job: string, outcome: TidyOutcome): Promise<unknown>;
+  /** What came of a command job (D86). */
+  ran(job: string, outcome: RunOutcome): Promise<unknown>;
   /** The account's other computers' parts of a search (D84): each answers from its own index, or is named off or late. */
   search(job: string, query: string): Promise<Part[]>;
   /** Hands the job to another of the account's computers (D84), which claims it and goes on; refused with why. */
@@ -39,7 +42,7 @@ export type Server = {
 };
 /**
  * A job as `computer_poll` hands it over: a chat reply or a hand-off, what was asked, and what the server's run
- * left when it moved the job here for a folder's files (D77); or a tidy's Apply or Undo (D79).
+ * left when it moved the job here for a folder's files (D77); a tidy's Apply or Undo (D79); or a command (D86).
  */
 export type Claimed = { id: string; kind?: string; request: unknown; turns?: Turn[] | null; used?: ToolUse[] | null; ms?: number | null };
 /** A folder linked on this computer: the id the workspace names it by, its name, and where it is. */

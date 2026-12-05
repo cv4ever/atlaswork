@@ -3,7 +3,7 @@
 -- token at once, fails the work waiting for it and forgets where things are on it (D80).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(73);
+select plan(81);
 insert into auth.users (id, invited_at) values ('00000000-0000-0000-0000-000000000501', now()), ('00000000-0000-0000-0000-000000000502', now());
 insert into auth.users (id, is_anonymous) values ('00000000-0000-0000-0000-000000000503', true);
 create temporary table pc (owner text, id uuid, token text);
@@ -83,6 +83,14 @@ select throws_ok($$ select public.create_job('00000000-0000-0000-0000-0000000005
 set local role anon;
 set local request.jwt.claims = '{"role":"anon"}';
 select is((select public.computer_poll(token) #>> '{job,kind}' from pc where owner = 'a'), 'tidy', 'its computer claims it, saying so');
+
+-- A command (D86, migration 20261205100000_computer_commands.sql) is a job for its computer too.
+set local role service_role;
+select lives_ok($$ select public.create_job('00000000-0000-0000-0000-000000000501', 'command', 'atlas', 'agent:atlas', 'm9',
+  to_jsonb('{"proposal":"p2","command":"git status","approved":true}'::text), 'computer:' || (select id from pc where owner = 'a')) $$, 'a command is a job');
+set local role anon;
+set local request.jwt.claims = '{"role":"anon"}';
+select is((select public.computer_poll(token) #>> '{job,kind}' from pc where owner = 'a'), 'command', 'its computer claims it, saying so');
 
 -- Searching every computer (D84, migration 20261125190000_computer_searches.sql): the agent function asks another
 -- computer with the service role; only that computer's poll hands the ask over, once and only while it's fresh, and
@@ -167,6 +175,20 @@ select results_eq($$ select search, tidy from public.computers $$, $$ values (fa
 set local role anon;
 set local request.jwt.claims = '{"role":"anon"}';
 select throws_ok($$ select public.set_computer_tidy(gen_random_uuid(), true) $$, '42501', null, 'and signed out, nobody can');
+
+-- Commands (D86): only its own account turns them on, from that computer's window, and every device reads it.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000502","role":"authenticated"}';
+select ok(not public.set_computer_commands((select id from pc where owner = 'a'), true), 'another account can''t turn on a computer''s commands');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000503","role":"authenticated","is_anonymous":true}';
+select throws_ok($$ select public.set_computer_commands(gen_random_uuid(), true) $$, '42501', null, 'nor can an anonymous user');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000501","role":"authenticated"}';
+select results_eq($$ select commands from public.computers $$, $$ values (false) $$, 'a computer starts without commands');
+select ok(public.set_computer_commands((select id from pc where owner = 'a'), true), 'its account turns them on');
+select results_eq($$ select commands from public.computers $$, $$ values (true) $$, 'and the account reads it');
+set local role anon;
+set local request.jwt.claims = '{"role":"anon"}';
+select throws_ok($$ select public.set_computer_commands(gen_random_uuid(), true) $$, '42501', null, 'and signed out, nobody can');
 
 -- Removing: only your own; its token stops, its waiting work fails, and what agents learned there is forgotten (D80,
 -- migration 20261125150000_remove_computer_forgets.sql): its memories go, the pills naming it say so, and memories of

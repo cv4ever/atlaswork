@@ -1,14 +1,15 @@
 // The desktop app's helper (agents-design D77): a compiled Deno program the app starts once this computer is paired.
 // It reads its settings from the first line on stdin (the computer's token, the project's address and publishable
 // key, the folders linked on this computer, its search list while search is on, D78, and the app's version, D85), and
-// each later line is the folders and the search list again after either changed, or what the app did with a tidy job.
+// each later line is the folders and the search list again after either changed, or what the app did with a tidy job
+// or a command.
 // It asks for this computer's next job (`computer_poll`, which records the version) every 10 s, and every 3 s while its
 // account has a job open or had one in the last minute (D84), runs each one here (job.ts) and has the agent function
 // land it. It keeps the search index of its
 // search list (search.ts) in its working folder, refreshed when it starts, when the list changes and every 15
 // minutes, and answers from it the searches another of the account's computers asks of this one (D84). On its stdout
 // it asks the app to show a file or folder a reply found, for a request asked in the app's own window with this
-// start's window key (D78), and hands it a tidy job's moves (D79, tidy.ts); the app checks again before either. It
+// start's window key (D78), and hands it a tidy job's moves (D79, tidy.ts) and a command to run (D86, run.ts); the app checks again before each. It
 // stops when the app closes its stdin, and when the app asks it to finish so it can update (D85, finish.ts), once it
 // holds no work. It exits with 3 when the account no longer knows its token, so the app forgets it. It logs what
 // happened, never what was asked, answered or found.
@@ -21,6 +22,7 @@ import { runJob } from "./job.ts";
 import type { Claimed, LocalFolder, Server } from "./job.ts";
 import { openIndex } from "./search.ts";
 import type { SearchFolder } from "./search.ts";
+import { runAppOn, runCommand } from "./run.ts";
 import { appOn, runTidy } from "./tidy.ts";
 
 /**
@@ -81,6 +83,7 @@ function serverFor(settings: Settings): Server {
     land: (job, answered) => ask(job, { land: answered }),
     fail: (job, reason) => ask(job, { fail: reason }),
     tidied: (job, outcome) => ask(job, { tidied: outcome }),
+    ran: (job, outcome) => ask(job, { ran: outcome }),
     search: async (job, query) => partsOf(await ask(job, { search: query })),
     move: (job, move) => ask(job, { move }),
   };
@@ -141,10 +144,11 @@ async function main() {
       } while (again);
     } finally { reading = false; }
   };
-  // The app makes a tidy's moves (D79) and answers on stdin.
+  // The app makes a tidy's moves (D79) and runs a command (D86), and answers on stdin.
   const app = appOn((line) => console.log(line));
+  const runner = runAppOn((line) => console.log(line));
   // The app keeps stdin open while it runs, sending the folders and the search list again when either changes, and
-  // what it did with a tidy job; when it closes, so does this. Before it updates it asks this to finish (D85).
+  // what it did with a tidy job or a command; when it closes, so does this. Before it updates it asks this to finish (D85).
   const finish = finishing();
   const stop = () => {
     log("finished, so the app can update");
@@ -158,6 +162,7 @@ async function main() {
           if ("finish" in changed) {
             if (finish.ask()) stop();
           } else if ("tidied" in changed) app.heard(changed.tidied);
+          else if ("ran" in changed) runner.heard(changed.ran);
           else {
             const list = JSON.stringify(settings.search);
             settings.folders = foldersOf(changed.folders);
@@ -198,6 +203,10 @@ async function main() {
       }
       if (job?.kind === "tidy") {
         log(`job ${job.id}: ${await runTidy(job, server, app.ask)}`);
+        continue;
+      }
+      if (job?.kind === "command") {
+        log(`job ${job.id}: ${await runCommand(job, server, runner.ask)}`);
         continue;
       }
       if (job) {
