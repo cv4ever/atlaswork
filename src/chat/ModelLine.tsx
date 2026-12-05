@@ -23,6 +23,29 @@ const levelHints: Record<Effort, string> = { low: "Quick answers, the cheapest",
 /** How many rows a tab draws; search narrows the rest. */
 const shownRows = 60;
 
+/** One Tab stop each for the makers, the search and the models: arrows move within them (D82). */
+function keys(event: KeyboardEvent<HTMLElement>) {
+  const target = event.target as HTMLElement;
+  const box = event.currentTarget.closest(".model-picker")!;
+  if (target.getAttribute("role") === "tab" && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+    const tabs = [...box.querySelectorAll<HTMLElement>("[role=tab]")];
+    const next = tabs[(tabs.indexOf(target) + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
+    event.preventDefault();
+    next.click();
+    next.focus();
+    return;
+  }
+  const rows = [...box.querySelectorAll<HTMLElement>(".model-row")];
+  const at = rows.indexOf(target);
+  const search = box.querySelector<HTMLInputElement>(".model-search input");
+  const to = event.key === "ArrowDown" ? (at < 0 ? target === search ? rows[0] : undefined : rows[Math.min(at + 1, rows.length - 1)])
+    : event.key === "ArrowUp" && at >= 0 ? (at === 0 ? search : rows[at - 1])
+    : event.key === "Home" && at >= 0 ? rows[0] : event.key === "End" && at >= 0 ? rows.at(-1) : undefined;
+  if (!to) return;
+  event.preventDefault();
+  to.focus();
+}
+
 export function ModelLine({ agent, thread, engine, disabled, recentOf, onChoose, onKeep, onModel, after }: {
   /** Who the line is about: the chat's agent, or in a room whoever "To" names. */
   agent: Agent;
@@ -75,28 +98,6 @@ export function ModelLine({ agent, thread, engine, disabled, recentOf, onChoose,
     if (event.newState === "open") { setQuery(""); setTab(null); }
   };
   const pick = (id: string | null) => onChoose({ model: id && menu ? { source: menu.source, id } : null });
-  // One Tab stop each for the makers, the search and the models: arrows move within them (D82).
-  const keys = (event: KeyboardEvent<HTMLElement>) => {
-    const target = event.target as HTMLElement;
-    const box = event.currentTarget.closest(".model-picker")!;
-    if (target.getAttribute("role") === "tab" && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
-      const tabs = [...box.querySelectorAll<HTMLElement>("[role=tab]")];
-      const next = tabs[(tabs.indexOf(target) + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
-      event.preventDefault();
-      next.click();
-      next.focus();
-      return;
-    }
-    const rows = [...box.querySelectorAll<HTMLElement>(".model-row")];
-    const at = rows.indexOf(target);
-    const search = box.querySelector<HTMLInputElement>(".model-search input");
-    const to = event.key === "ArrowDown" ? (at < 0 ? target === search ? rows[0] : undefined : rows[Math.min(at + 1, rows.length - 1)])
-      : event.key === "ArrowUp" && at >= 0 ? (at === 0 ? search : rows[at - 1])
-      : event.key === "Home" && at >= 0 ? rows[0] : event.key === "End" && at >= 0 ? rows.at(-1) : undefined;
-    if (!to) return;
-    event.preventDefault();
-    to.focus();
-  };
 
   const trigger = (label: string, extra?: string, target = popover) => ({ type: "button" as const, popoverTarget: target, disabled, "aria-label": `${label}${extra ? `: ${extra}` : ""}. Change for this chat` });
   const foot = (
