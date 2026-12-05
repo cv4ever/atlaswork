@@ -24,6 +24,7 @@ import { FindBar } from "./chat/FindBar.tsx";
 import type { Find } from "./chat/FindBar.tsx";
 import { hits } from "./chat/Marked.tsx";
 import { MessageRow } from "./chat/MessageRow.tsx";
+import { Welcome, readerOf } from "./chat/Welcome.tsx";
 import { Typing } from "./chat/Typing.tsx";
 import type { Step } from "./room/types.ts";
 import { transcriptWindow } from "./chat/transcriptWindow.ts";
@@ -149,7 +150,6 @@ export default function AgentPanel(props: {
   const transcript = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
   const room = current.kind !== "agent";
-  const readOnly = current.readOnly;
   const speaker = (id?: string) => agents.find((agent) => agent.id === (id ?? "atlas"));
   const days = useMemo(() => thread.messages.map((message) => dayLabel(message.at, now)), [thread.messages, now]);
   // The day a card's due days are counted from: the View's clock, or `?today=`.
@@ -176,13 +176,14 @@ export default function AgentPanel(props: {
   const retryId = retryable(thread, sessionStart)?.id;
   // An agent's offered answers stay tappable until you write again, by tapping or typing.
   const lastWritten = thread.messages.findLastIndex((message) => message.role === "user");
+  const reader = readerOf(thread.messages, lastWritten, typing, speaker);
   function openFind() {
     setFind((was) => was ?? { query: "", index: 0 });
     requestAnimationFrame(() => document.getElementById("chat-find")?.focus());
   }
   const session = sessionInfo(thread, sessionStart, sessionsToday, now, usage?.length ? Math.max(...usage.map((seat) => percentOf(seat.use))) : undefined);
   const topic = sessionStart < thread.messages.length ? sittings.find((sitting) => sitting.start === sessionStart)?.title : undefined;
-  const canNew = !readOnly && !session.clear && !reading && !!onNewSession;
+  const canNew = !current.readOnly && !session.clear && !reading && !!onNewSession;
   const meta = reading ? `${whenOf(reading.at, now)} · ${summaryOf(reading, thread.messages)}`
     : topic ? `${session.inSession} ${session.inSession === 1 ? "message" : "messages"}` : status && status.kind !== "idle" ? undefined : status?.text ?? current.detail;
   const switcher = (
@@ -208,7 +209,7 @@ export default function AgentPanel(props: {
       <div className="agent-transcript" ref={transcript} aria-live="polite" aria-relevant="additions">
         {folded && <div className="chat-previous"><button type="button" onClick={() => onRead(folded.start)}>
           <ChevronUp size={14} aria-hidden="true" />Previous: <strong>{folded.title}</strong><small>{whenOf(folded.at, now)}</small></button></div>}
-        {!reading && <div className="chat-message agent welcome-message"><p>{welcome}</p></div>}
+        {!reading && <Welcome agent={!room && !shown.some((index) => thread.messages[index].role === "user") ? current.agents[0] : undefined} welcome={welcome} />}
         {first > 0 && !hidden && !reading && <button className="chat-earlier" onClick={onShowAll}><MessagesSquare size={14} />{first.toLocaleString(locale)} earlier messages</button>}
         {shown.map((index, position) => {
           const message = thread.messages[index];
@@ -226,9 +227,9 @@ export default function AgentPanel(props: {
           const gutter = message.role === "agent" && (room || agent?.id !== current.agents[0]?.id);
           return (
             <MessageRow key={message.id} thread={thread} index={index} place={{ day, newDay, opens, grouped, gutter }} speaker={speaker}
-              needle={needle} readOnly={readOnly} busy={!!thinking} chipsOpen={index > lastWritten && !thinking}
+              needle={needle} readOnly={current.readOnly} busy={!!thinking} chipsOpen={index > lastWritten && !thinking}
               silent={message.role === "user" ? missed(message) : []} retry={message.id === retryId} engine={engine} today={today}
-              left={allowance ? Math.max(0, allowance.cap - allowance.used) : undefined} actions={props} />
+              left={allowance ? Math.max(0, allowance.cap - allowance.used) : undefined} readBy={index === lastWritten ? reader : undefined} actions={props} />
           );
         })}
         {thread.messages.length > 0 && session.clear && !hidden && !reading && (

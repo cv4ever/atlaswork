@@ -5,7 +5,7 @@
 import { useRef, useState, useSyncExternalStore } from "react";
 import type { CSSProperties, RefObject } from "react";
 import { Menu } from "@base-ui/react/menu";
-import { ArrowUp, FileText, Hourglass, Mic, Paperclip, Search, X } from "lucide-react";
+import { ArrowUp, FileText, Hourglass, Mic, Paperclip, Search, Send, X } from "lucide-react";
 import type { ContextUse } from "../agents.ts";
 import type { EngineInfo } from "../atlas.ts";
 import { canDictate, useDictation } from "../dictation.ts";
@@ -82,6 +82,8 @@ export function Composer({ composer, engine, models, recentOf, thread, current, 
   onHandOff?: (text: string) => void;
 }) {
   const { text, type, saveDraft } = useComposerDraft(composer, draft, onDraft, compose);
+  // Each send folds the arrow into a paper plane that flies off while a fresh arrow pops back (D89); keys restart both.
+  const [flights, setFlights] = useState(0);
   // Speak instead of typing (agents-design D53's microphone, here too): words land after what's already in the box.
   const spokenAfter = useRef("");
   const dictation = useDictation((heard) => type(spokenAfter.current + heard));
@@ -115,6 +117,7 @@ export function Composer({ composer, engine, models, recentOf, thread, current, 
     (background && onHandOff ? onHandOff : onSend)(`${add.map((agent) => `@${agent.name} `).join("")}${text.trim()}`);
     // Still inside the click, so the browser may ask again for folders a restart closed (agents-design D47).
     linkedFolders.reopen();
+    setFlights((count) => count + 1);
     composer.current?.focus();
   }
   // Starters suggest a first message: they show only while nothing you wrote is on screen and the box is empty.
@@ -194,8 +197,9 @@ export function Composer({ composer, engine, models, recentOf, thread, current, 
                 </button></Tip>
             )}
             <Tip label={engine.offline ? "Connect a model to send" : "Send message"}><button className="send-button" type="submit" disabled={!text.trim() || !!thinking || over || engine.offline} aria-label="Send message">
-            <ArrowUp size={18} />
-                          </button></Tip>
+              <ArrowUp key={`arrow${flights}`} size={18} className={flights ? "send-arrow" : undefined} />
+              {flights > 0 && <Send key={`plane${flights}`} size={16} className="send-plane" aria-hidden="true" />}
+            </button></Tip>
           </div>
         </div>
       </>}

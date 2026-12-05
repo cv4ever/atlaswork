@@ -62,6 +62,13 @@ export function withEcho(base: AgentAdapter): AgentAdapter {
         return { text: `Here's what's on:\n\n- **${from}**: 09:00 Dentist, 13:30 Lunch with Ana\n- **${to}**: 16:00 Team review\n\nYou're free most of the afternoon on the first day.`,
           used: [{ tool: "read_notes", about: "dentist" }, { tool: "read_calendar", about: from === to ? from : `${from}/${to}` }], usage };
       }
+      // "wait: <seconds>" holds the echo that long with no steps, so the agent's thinking mark shows (agents-design D89).
+      const hold = /^wait:\s*(\d+)/i.exec(request);
+      if (hold) {
+        const waited = Promise.withResolvers<void>();
+        setTimeout(waited.resolve, Math.min(30, Number(hold[1])) * 1000);
+        await waited.promise;
+      }
       // "read: Folder/notes.md", "search: words" and "look: name" run the file and image tools (agents-design D47, D58).
       const file = /^(read|search|look):\s*(.+)/i.exec(request);
       if (file) {

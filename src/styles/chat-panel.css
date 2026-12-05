@@ -264,6 +264,7 @@ button.source-chip:hover, button.source-chip[aria-expanded="true"] { border-colo
 /* Your words hug the right edge at their own width, so a glance down the chat tells the two voices apart; the bubble
    tucks its corner toward you. */
 .chat-message.user > p {
+  position: relative;
   width: fit-content;
   margin-left: auto;
   background: var(--accent-soft);
@@ -707,6 +708,7 @@ img.vendor-mark { width: 12px; height: 12px; }
   margin-left: 0;
 }
 .send-button {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -717,6 +719,12 @@ img.vendor-mark { width: 12px; height: 12px; }
   border-radius: var(--radius-small);
   margin-left: auto;
 }
+/* Sending folds the arrow into a paper plane that flies off up and right, and a fresh arrow pops back (D89). */
+.send-plane { position: absolute; color: var(--accent); pointer-events: none; animation: send-fly var(--motion-linger) cubic-bezier(0.5, 0, 0.9, 0.6) forwards; }
+.send-arrow { animation: send-back var(--motion-pop) var(--ease-spring) var(--motion-settle) both; }
+@keyframes send-fly { 0% { translate: 0 0; rotate: -8deg; scale: 0.6; opacity: 1; } 25% { translate: 6px -6px; scale: 1; } 100% { translate: 90px -70px; rotate: 14deg; scale: 0.7; opacity: 0; } }
+@keyframes send-back { from { scale: 0.2; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .send-plane { display: none; } .send-arrow { animation: none; } }
 .inline-error {
   font-size: var(--text-xs);
   color: var(--error);

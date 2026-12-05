@@ -361,6 +361,17 @@ test("an agent offers answers to tap and shows live widgets and tasks from its o
     "a routine's report may show a widget, never offer answers nobody is there to tap");
   assert.deepEqual(displayOf(request, { command: "offer_choices", args: { options: [" Saturday ", "Sunday", "Saturday", ""] } }), { choices: ["Saturday", "Sunday"] });
   assert.equal(displayOf(request, { command: "offer_choices", args: { options: ["Only one"] } }), undefined, "one answer is no choice");
+  assert.deepEqual(displayOf(request, { command: "offer_choices", args: { recommended: "weekly operations", options: [
+    { answer: "Weekly operations", why: "Keeps orders in view.", wrong_if: "it's already under control" },
+    { answer: "Improve website sales", why: "More visits become orders." },
+    { answer: "Something else" }] } }),
+  { choices: ["Weekly operations", "Improve website sales"], recommended: "Weekly operations", about: {
+    "Weekly operations": { why: "Keeps orders in view.", wrongIf: "it's already under control" }, "Improve website sales": { why: "More visits become orders." } } },
+  "each answer keeps its why and when it's wrong, the pick matches whatever its case, and the chat's own Something else isn't offered twice");
+  assert.deepEqual(displayOf(request, { command: "offer_choices", args: { recommended: "Never", options: [
+    { answer: "Fri 18 Dec", day: "2026-12-18" }, { answer: "Other projects first" }, { answer: "Soon", day: "next week" }] } }),
+  { choices: ["Fri 18 Dec", "Other projects first", "Soon"], about: { "Fri 18 Dec": { day: "2026-12-18" } } },
+  "a day must be a date, an answer that only starts like Other stays, and a pick that isn't an answer is dropped");
   assert.deepEqual(displayOf(request, { command: "show_widgets", args: { widgets: [{ title: "sleep" }, { title: "Hidden" }], tasks: ["Pay rent"] } }),
     { blocks: [{ place: `area:${mine}`, id: "sleep" }], taskIds: ["rent"] }, "its own widget and its own task of that title, never another place's");
   const landed = land({ data, reply: { text: "Which day?", display: { choices: ["Saturday", "Sunday"] } }, agentId: agent.id });

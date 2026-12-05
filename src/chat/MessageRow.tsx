@@ -159,6 +159,8 @@ export type CardActions = {
   onLearn: (messageId: string, memoryId: string, action: "keep" | "decline" | "undo") => void;
   /** Taps one of the answers an agent offered (agents-design D64): it's sent as your message. */
   onChoose: (messageId: string, option: string) => void;
+  /** Sends words of your own, as Something else under an agent's answers does (D89). */
+  onSend: (text: string) => void;
   /** Asks the agents who didn't answer your latest message to answer it now (D28). */
   onRetry: (messageId: string) => void;
   /** Opens Settings → AI model, from a refusal a model of your own would lift. */
@@ -169,7 +171,7 @@ export type CardActions = {
   onConnections?: () => void;
 };
 
-export function MessageRow({ thread, index, place, speaker, needle, readOnly, busy, chipsOpen, silent, retry, engine, today, left, actions }: {
+export function MessageRow({ thread, index, place, speaker, needle, readOnly, busy, chipsOpen, silent, retry, engine, today, left, readBy, actions }: {
   thread: Thread;
   index: number;
   place: RowPlace;
@@ -191,6 +193,8 @@ export function MessageRow({ thread, index, place, speaker, needle, readOnly, bu
   today: string;
   /** Live replies left today, for a question's Send. */
   left?: number;
+  /** Your latest message, once the agent answering it has it: its face peeks round the bubble's corner (D89). */
+  readBy?: Agent;
   actions: CardActions;
 }) {
   const portraitSrc = usePortraitSrc();
@@ -209,6 +213,12 @@ export function MessageRow({ thread, index, place, speaker, needle, readOnly, bu
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1500);
   });
+  // The face peeks in once, for a message just sent; an older one shows it still (D89).
+  const [drawnAt] = useState(Date.now);
+  const read = readBy && (
+    <Tip label={`Read by ${readBy.name}`}><img className="message-read" src={portraitSrc(readBy)} alt={`Read by ${readBy.name}`}
+      data-fresh={(message.at && drawnAt - Date.parse(message.at) < 30_000) || undefined} /></Tip>
+  );
   const { onModel, onRetry, onChoose, onUnremember, onLearn, onProposal, onArchiveAgent, onAsk } = actions;
   return (
     <Fragment>
@@ -230,9 +240,9 @@ export function MessageRow({ thread, index, place, speaker, needle, readOnly, bu
       {message.role === "agent" && message.used && <Sources used={message.used} today={today} onReconnect={readOnly ? undefined : actions.onConnections} />}
       {message.reads ? <p className="message-reads"><Sparkles size={13} aria-hidden="true" />
         <span>{speaker(handed?.agentId)?.name ?? "The agent"} read what <code>{handed?.proposal?.run?.command ?? "the command"}</code> printed</span></p>
-        : needle ? <p><Marked text={message.text} query={needle} /></p>
+        : needle ? <p><Marked text={message.text} query={needle} />{read}</p>
         : message.role === "agent" && hasMarks(message.text) ? <Suspense fallback={<p>{message.text}</p>}><RichText text={message.text} /></Suspense>
-        : message.text && <p>{message.text}</p>}
+        : message.text && <p>{message.text}{read}</p>}
       {/* When and where, and Copy: shown on hover or focus, in the gap under the message. */}
       <div className="message-tools">
         {!named && !label && message.at && <time dateTime={message.at}>{clock(message.at)}</time>}
@@ -282,8 +292,8 @@ export function MessageRow({ thread, index, place, speaker, needle, readOnly, bu
       )}
       {/* One bad stored card shows its own notice instead of blanking the chat and the app (2026-11-20). */}
       <CardBoundary>
-      {message.display && <ChoiceChips display={message.display} open={chipsOpen}
-        onPick={readOnly ? undefined : (option) => onChoose(message.id, option)} />}
+      {message.display && <ChoiceChips display={message.display} open={chipsOpen} agent={agent} today={today}
+        onPick={readOnly ? undefined : (option) => onChoose(message.id, option)} onOwn={readOnly ? undefined : actions.onSend} />}
       {(message.display?.blocks || message.display?.taskIds) && <ShownItems display={message.display!} readOnly={readOnly} />}
       {message.display?.calendar && agent && <CalendarAsk level={message.display.calendar} agent={agent} threadId={thread.id} readOnly={readOnly}
         question={thread.messages.slice(0, index).findLast((item) => item.role === "user")} />}

@@ -351,9 +351,14 @@ export type Ask = { id: string; to: string; question: string; then?: string; sta
  * What an agent shows in a reply beyond words (agents-design D64): answers you tap (`picked` is the one you tapped),
  * and widgets (by their page's Home key and block id) or open tasks from its places, drawn live from your records so
  * you can log, tick or finish them in the chat. The agent only points at them; it never writes their numbers.
+ * `about` says per answer what it gets you and when it's wrong (drawn as cards) or the day it means (drawn as calendar
+ * leaves), and `recommended` is the answer the agent would pick (D89).
  * `calendar` is the Google Calendar rung the agent asked you for (D83), which the card under the reply grants.
  */
-export type Display = { choices?: string[]; picked?: string; blocks?: { place: string; id: string }[]; taskIds?: string[]; calendar?: CalendarLevel };
+export type Display = { choices?: string[]; about?: Record<string, ChoiceAbout>; recommended?: string; picked?: string;
+  blocks?: { place: string; id: string }[]; taskIds?: string[]; calendar?: CalendarLevel };
+/** One offered answer's details (D89): what it gets you, when it's the wrong pick, and the day it means (YYYY-MM-DD). */
+export type ChoiceAbout = { why?: string; wrongIf?: string; day?: string };
 export type ChatMessage = {
   id: string;
   role: "user" | "agent";

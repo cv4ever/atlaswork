@@ -1,9 +1,12 @@
 // Commands that show something in the reply and change nothing (D64): answers to tap, the person's widgets and tasks.
 import { calendarAccess, calendarLevels, canUse } from "../model.ts";
-import type { CalendarLevel } from "../model.ts";
-import { texts, records } from "./define.ts";
+import type { CalendarLevel, ChoiceAbout, Display } from "../model.ts";
+import { isDay, texts, textOf, records } from "./define.ts";
 import type { CommandDef } from "./define.ts";
 import { widgetsHere, openTasks, openTitles, lower } from "./request.ts";
+
+// The chat always adds its own "Something else" (D89), so an answer that only says that would show twice.
+const otherwise = /^(something else|anything else|other|none of (these|the above)|neither)[.!…]*$/i;
 
 // Richer replies (agents-design D64): answers the person taps instead of typing, and their own widgets and tasks
 // drawn live in the reply. Both only point; the person logs, ticks and answers.
@@ -14,14 +17,35 @@ export const offer_choices: CommandDef = {
   when: (request) => !request.routine && !request.asked,
   spec: () => ({
     shows: true,
-    description: "Offer the person 2 to 5 short answers to the question your reply ends with. Each shows as a button that sends it as their answer; they can still type their own.",
+    description: "Offer the person 2 to 5 answers to the question your reply ends with. Each shows as a button that sends it as their answer, and the chat adds a 'Something else' of its own.",
     progress: "Offering choices",
-    prompt: "When you need the person to choose or to clarify before you can help (which option, how much, which day), end your reply with the question and call offer_choices with 2 to 5 short answers, a few words each, the one you'd suggest first. They show under your reply as buttons at once; it isn't a proposal. Skip it for a question only they can answer in their own words.",
-    args: { options: { description: "The answers, a few words each, the suggested one first.", list: { max: 5 } } },
+    prompt: "When you need the person to choose or to clarify before you can help (which option, how much, which day), end your reply with the question and call offer_choices with 2 to 5 short answers, a few words each, the one you'd suggest first. They show under your reply as buttons at once; it isn't a proposal. Never offer 'Something else' or 'Other': the chat always adds it. When the answers are approaches with a trade-off, give each a why and a wrong_if and don't also list them in your words, since each shows as a card holding both; when they are dates, give each its day; name your pick in recommended. Skip it for a question only they can answer in their own words.",
+    args: {
+      options: { description: "The answers, the suggested one first.", list: { max: 5 }, fields: {
+        answer: { description: "The answer, a few words." },
+        why: { description: "One short sentence: what this choice gets them.", optional: true },
+        wrong_if: { description: "When it's the wrong pick, as a clause: 'too few visitors buy'.", optional: true },
+        day: { description: "The day this answer means, when the answers are dates.", date: true, optional: true } } },
+      recommended: { description: "The answer you'd pick, word for word, when you have a view.", optional: true, max: 80 },
+    },
   }),
   show: (_request, args) => {
-    const options = [...new Set(texts(args.options).map((option) => option.trim().slice(0, 80)).filter(Boolean))].slice(0, 5);
-    return options.length >= 2 ? { choices: options } : undefined;
+    const about: Record<string, ChoiceAbout> = {};
+    const choices: string[] = [];
+    for (const item of records(args.options, "answer")) {
+      const answer = textOf(item.answer, 80);
+      if (!answer || otherwise.test(answer) || choices.length === 5 || choices.some((choice) => lower(choice) === lower(answer))) continue;
+      choices.push(answer);
+      const detail = Object.entries({ why: textOf(item.why, 160), wrongIf: textOf(item.wrong_if, 160), day: isDay(item.day) ? item.day : undefined })
+        .filter(([, value]) => value);
+      if (detail.length) about[answer] = Object.fromEntries(detail) as ChoiceAbout;
+    }
+    if (choices.length < 2) return undefined;
+    const recommended = choices.find((choice) => lower(choice) === lower(textOf(args.recommended, 80) ?? ""));
+    const display: Display = { choices };
+    if (Object.keys(about).length) display.about = about;
+    if (recommended) display.recommended = recommended;
+    return display;
   },
 };
 export const show_widgets: CommandDef = {
