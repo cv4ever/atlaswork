@@ -36,10 +36,10 @@ adding a new one.
   due Fri 20 Nov", on one line; the sentence is whole in the tooltip and gives way to its count ("1/4") when the band
   is under 900px. While the brief says "We're behind", the strip leaves out its Behind chip. Phones put the actions
   beside the stage, under the outcome. The body keeps the page's 1120px measure.
-- Domain masthead (`.domain-masthead` in `DomainPage.tsx`): the domain's emoji on the tile; actions Customize on
-  Overview, then the domain agent's face as a round chat button ("Chat with Vital" its tooltip; Atlas while the
-  domain has none; a speech mark while that agent speaks in the brief), which keeps its place on Tasks and Resources,
-  where Customize leaves. Row two: the Overview, Tasks and Resources sections as tabs standing on the band's lower
+- Domain masthead (`.domain-masthead` in `DomainPage.tsx`): the domain's emoji on the tile; actions Customize alone on
+  Overview, where the domain agent's face in the garden's rail is the chat button; on Tasks and Resources the agent's
+  face as a round chat button instead ("Chat with Vital" its tooltip; Atlas while the domain has none; a speech mark
+  while that agent speaks in the brief). Row two: the Overview, Tasks and Resources sections as tabs standing on the band's lower
   edge (the open one in ink on a 2px accent-ink line; the band has no padding under them; Overview has no count).
 - Plain masthead (`PageBand.tsx`, 2026-11-22: Carlos asked that every page header follow one standard; the domain,
   project and person bands moved onto it the same day, passing their extras through its tile, actions and foot
@@ -86,12 +86,16 @@ adding a new one.
   domain's accent.
 - Garden (D62, `DomainGarden` in `DomainPage.tsx`, Carlos's V1 of 2026-12-06): the top of a domain page's Overview,
   under the band and the brief. Left, "Growing" with its count and Garden view over cards on a grid (260px and up):
-  each flat paper with the project's pot, title in Fraunces, steps and days left, its verdict as a word (accent ink;
-  Behind and No next step in clay), the bar in the project's colour and its next step as a task row on a faint wash of
-  that colour; then a dashed New project card with a plus that turns under the pointer. Right (280px), the domain
-  agent's face and name over a speech bubble whose tail points at the face: one question, the ideas as answer pills
-  (a seed dot in the idea's colour, its line as tooltip), Something else dashed. Under 760px of page the rail moves
-  under the cards. Widgets added with Customize follow the garden; a domain starts with none.
+  each growing project flat paper with its pot, title in Fraunces, steps and days left, its verdict as a word (accent
+  ink; Behind and No next step in clay), the bar in the project's colour and its next step as a task row on a faint
+  wash of that colour; then a dashed New project card with a plus that turns under the pointer (phones: one 44px
+  row). Under them, "In bloom" (Carlos's H3, the same day): each finished project's flowering plant in its colour, in a
+  pot of that colour, on one wooden board, its name and the day its last step was ticked under it; the newest six,
+  then "n more" to Garden view; a flower nods under the pointer. Right (280px), the domain agent's face as the chat
+  button (a small speech mark on its corner; the mark alone while the agent speaks in the brief) and name, over a
+  speech bubble whose tail points at the face: one question, the ideas as answer pills (a seed dot in the idea's
+  colour, its line as tooltip), Something else dashed. Under 760px of page the rail moves under the cards. Widgets
+  added with Customize follow the garden; a domain starts with none.
 - Person page (D71, `PersonPage` in `PersonPage.tsx`): the same band with the person's face as its round tile (photo,
   or initials in their colour's ink on a light wash), their name with its pencil (the topic dialog with its person
   part), and their domain agent's face as the chat button, which opens a chat starting "About @Sofia". Row two: who

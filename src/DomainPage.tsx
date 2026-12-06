@@ -12,6 +12,7 @@ import { isSpeaking } from "./brief.ts";
 import { AvatarStack } from "./AvatarStack.tsx";
 import { atlasId } from "./model.ts";
 import { usePortraitSrc } from "./crewStyle.ts";
+import { formatDate } from "./dates.ts";
 import { projectInk } from "./look.ts";
 import { shownBlocks } from "./blocks.ts";
 import type { Note, Task } from "./model.ts";
@@ -33,10 +34,11 @@ import { Emblem } from "./Emblem.tsx";
 
 /**
  * The top of a domain's Overview (agents-design D62, Carlos's V1 of 2026-12-06): what grows there as cards, each with
- * its pace and next step, then a dashed New project card; beside them the domain's agent asks whether to start another,
- * with its ideas (`ideasFor`) as the answers, each opening the project dialog filled in from it, and Something else
- * opening its chat with a request for another idea written in. While that agent speaks in the brief just above, the
- * rail leaves its face out (one face per agent).
+ * its pace and next step, then a dashed New project card, and under them the finished ones in bloom on a shelf; beside
+ * them the domain's agent, whose face is the page's chat button, asks whether to start another, with its ideas
+ * (`ideasFor`) as the answers, each opening the project dialog filled in from it, and Something else opening its chat
+ * with a request for another idea written in. While that agent speaks in the brief just above, its face gives way to a
+ * speech mark (one face per agent).
  */
 function DomainGarden({ domain, speaker }: { domain: ShownDomain; speaker?: string }) {
   const portraitSrc = usePortraitSrc();
@@ -50,6 +52,7 @@ function DomainGarden({ domain, speaker }: { domain: ShownDomain; speaker?: stri
   const ideas = ideasFor(data, area);
   const paced = pacedProjects(domain.projects, tasks, today);
   const growing = paced.filter((entry) => !entry.done);
+  const finished = paced.filter((entry) => entry.done);
   const behind = growing.filter((entry) => entry.pace.behind).length;
   const lead = growing[0];
   const question = !paced.length ? `Nothing growing in ${area} yet. Want to start with one of these?`
@@ -70,19 +73,27 @@ function DomainGarden({ domain, speaker }: { domain: ShownDomain; speaker?: stri
           <button type="button" className="text-button" onClick={() => actions.openTab("projects")}>Garden view</button>
         </header>
         <ul className="garden-cards">
-          {paced.map((entry) => <GardenCard key={entry.project.id} entry={entry} tasks={tasks} />)}
+          {growing.map((entry) => <GardenCard key={entry.project.id} entry={entry} tasks={tasks} />)}
           <li><button type="button" className="garden-new" onClick={() => actions.newProject(area)}>
             <span className="garden-new-plus" aria-hidden="true"><Plus size={18} /></span>
             <strong>New project</strong>
-            <small>{paced.length ? `Name it, or pick one of ${agent.name}'s ideas` : `The first one in ${area}`}</small>
+            {/* Phones draw New project as one slim row, so its line is shorter there (A4, 2026-12-06). */}
+            <small data-wide>{paced.length ? `Name it, or pick one of ${agent.name}'s ideas` : `The first one in ${area}`}</small>
+            <small data-narrow>or pick an idea below</small>
           </button></li>
         </ul>
+        {finished.length > 0 && <GardenShelf finished={finished} tasks={tasks} />}
       </div>
       <aside className="garden-agent" aria-label={`Ideas from ${agent.name}`}>
-        <div className="garden-agent-who">
-          {agent.id !== speaker && <img src={portraitSrc(agent)} alt="" />}
-          <span><strong>{agent.name}</strong><small>{keeper ? `looks after ${area}` : "your guide"}</small></span>
-        </div>
+        <Tip label={keeper ? `Chat with ${agent.name}, who looks after ${area}` : `Chat with ${agent.name}`}>
+          <button type="button" className="garden-agent-who" aria-label={`Chat with ${agent.name}`} onClick={() => actions.chatWith(nearestThread(data, area))}>
+            <span className="garden-agent-face" aria-hidden="true">
+              {agent.id !== speaker && <img src={portraitSrc(agent)} alt="" />}
+              <span className="garden-agent-chat"><MessageCircle size={agent.id !== speaker ? 12 : 16} /></span>
+            </span>
+            <span><strong>{agent.name}</strong><small>{keeper ? `looks after ${area}` : "your guide"}</small></span>
+          </button>
+        </Tip>
         <div className="garden-bubble">
           <p>{question}</p>
           <ul className="garden-ideas">
@@ -100,10 +111,48 @@ function DomainGarden({ domain, speaker }: { domain: ShownDomain; speaker?: stri
   );
 }
 
-/** One project in its domain's garden: its plant, name, steps and days left, its verdict, a bar and its next step to tick. */
-function GardenCard({ entry: { project, pace, daysLeft, done, next }, tasks }: { entry: PacedProject; tasks: Task[] }) {
+/** How many finished projects stand on the shelf; older ones are counted and wait in Garden view. */
+const shelfRoom = 6;
+
+/**
+ * The domain's finished projects in bloom on a wooden shelf (Carlos's H3 of 2026-12-06): each project's own plant, now
+ * flowering in its colour, in a pot of that colour with its name and the day its last step was ticked under it; the
+ * newest last, at most `shelfRoom`, then "n more". A flower nods under the pointer.
+ */
+function GardenShelf({ finished, tasks }: { finished: PacedProject[]; tasks: Task[] }) {
   const { actions } = useApp();
-  const verdict = done ? "Done" : !next ? "No next step" : pace.behind || (daysLeft ?? 0) < 0 ? "Behind" : daysLeft !== undefined ? "On track" : undefined;
+  const shelf = finished.map((entry) => ({ ...entry,
+    on: tasks.reduce((last, task) => task.projectId === entry.project.id && task.updatedAt && task.updatedAt > last ? task.updatedAt : last, "") }))
+    .sort((a, b) => a.on.localeCompare(b.on));
+  const shown = shelf.slice(-shelfRoom);
+  const more = shelf.length - shown.length;
+  return (
+    <section className="garden-shelf" aria-labelledby="garden-shelf-title">
+      <header className="garden-head">
+        <h2 id="garden-shelf-title">In bloom</h2>
+        <span>{plural(finished.length, "finished project", "finished projects")}</span>
+        {more > 0 && <button type="button" className="text-button" onClick={() => actions.openTab("projects")}>{more} more</button>}
+      </header>
+      <ul>
+        {shown.map(({ project, pace, on }) => (
+          <li key={project.id} style={{ "--hue": projectInk(project) } as CSSProperties}>
+            <button type="button" onClick={() => actions.openTab(tabKey({ kind: "project", id: project.id }))}>
+              <span className="shelf-plant" aria-hidden="true"><Plant stage={pace.stage} /></span>
+              <span className="shelf-pot" aria-hidden="true" />
+              <strong>{project.title}</strong>
+              {on && <small>{formatDate(new Date(on), { day: "numeric", month: "short" })}</small>}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** One growing project in its domain's garden: its plant, name, steps and days left, its verdict, a bar and its next step to tick. */
+function GardenCard({ entry: { project, pace, daysLeft, next }, tasks }: { entry: PacedProject; tasks: Task[] }) {
+  const { actions } = useApp();
+  const verdict = !next ? "No next step" : pace.behind || (daysLeft ?? 0) < 0 ? "Behind" : daysLeft !== undefined ? "On track" : undefined;
   const steps = pace.total ? `${pace.done} of ${plural(pace.total, "step")}` : "No steps yet";
   const left = daysLeft === undefined ? "no finish date" : daysLeft >= 0 ? `${plural(daysLeft, "day")} left` : `${plural(-daysLeft, "day")} past the finish`;
   return (
@@ -111,11 +160,11 @@ function GardenCard({ entry: { project, pace, daysLeft, done, next }, tasks }: {
       <button type="button" className="garden-card-head" onClick={() => actions.openTab(tabKey({ kind: "project", id: project.id }))}>
         <span className="project-pot" aria-hidden="true" title={pace.stage.label}><Plant stage={pace.stage} /></span>
         <span><strong>{project.title}</strong><small>{steps} · {left}</small></span>
-        {verdict && <b className="garden-verdict" data-behind={!done && verdict !== "On track" || undefined}>{verdict}</b>}
+        {verdict && <b className="garden-verdict" data-behind={verdict !== "On track" || undefined}>{verdict}</b>}
       </button>
       <span className="progress-track"><span style={{ transform: `scaleX(${pace.total ? pace.done / pace.total : 0})` }} /></span>
       {next ? <TaskRows tasks={[next]} limit={1} among={tasks.filter((task) => task.projectId === project.id)} />
-        : !done && <button type="button" className="secondary-button garden-add-step" onClick={() => actions.newTask(project.id)}><Plus size={14} />Add a step</button>}
+        : <button type="button" className="secondary-button garden-add-step" onClick={() => actions.newTask(project.id)}><Plus size={14} />Add a step</button>}
     </li>
   );
 }
@@ -173,21 +222,22 @@ export default function DomainPage({ domain: areaDomain }: { domain: ShownDomain
             actions.navigate(domainKey(domains[(at + (dx < 0 ? 1 : -1) + domains.length) % domains.length].name));
           },
         }}
-        // The domain's agent (Atlas while it has none) is a face at the end of the actions, its words the tooltip, so it
-        // keeps its place when Customize leaves with the Overview; one face per agent on the page: while it speaks in
-        // the brief under the band, the face gives way to a speech mark. Who looks after it changes behind the pencil.
+        // The domain's agent (Atlas while it has none) is a face at the end of the actions on Tasks and Resources, its
+        // words the tooltip; on the Overview its face in the garden's rail is the chat button instead (one face per
+        // agent). While it speaks in the brief under the band, the face gives way to a speech mark. Who looks after it
+        // changes behind the pencil.
         actions={<>
           {brief && !speaking && (
             <BriefNote brief={brief} hushed={hushed && brief.key !== state.dismissed} onState={(next) => actions.setBriefState(domainKey(area), next)} />)}
-          {section === "overview" && <Tip label="Customize this page"><button className="icon-button widgets-button" aria-label="Customize this page"
-            onClick={() => actions.setUi({ modal: "widgets" })}><SlidersHorizontal size={18} /></button></Tip>}
-          <Tip label={keeper ? `Chat with ${keeper.name}, who looks after ${area}` : `Chat with ${talker.name}`}>
+          {section === "overview" ? <Tip label="Customize this page"><button className="icon-button widgets-button" aria-label="Customize this page"
+            onClick={() => actions.setUi({ modal: "widgets" })}><SlidersHorizontal size={18} /></button></Tip>
+          : <Tip label={keeper ? `Chat with ${keeper.name}, who looks after ${area}` : `Chat with ${talker.name}`}>
             <button className="secondary-button crew-chat" aria-label={`Chat with ${talker.name}`} onClick={() => actions.chatWith(nearestThread(data, area))}>
               {speaking && brief?.agent.id === talker.id
                 ? <span className="crew-chat-icon" aria-hidden="true"><MessageCircle size={16} /></span>
                 : <AvatarStack agents={[talker]} size={26} />}
             </button>
-          </Tip>
+          </Tip>}
         </>}
         foot={<div className="segmented-control domain-sections masthead-tabs" role="group" aria-label={`${area} sections`}>
           {sections.map(({ id, label, Icon, count }) => (

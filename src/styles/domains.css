@@ -274,10 +274,12 @@
 .world-guide { display: flex; align-items: flex-start; gap: 18px; margin-top: 36px; padding: 24px 0; border-top: 1px dashed var(--line-strong); color: var(--accent-ink); }
 .world-guide h2 { font: 600 var(--text-2xl)/1.4 var(--font-title); }
 .world-guide p { margin-top: 8px; color: var(--secondary); max-width: 68ch; }
-/* A domain's Overview opens with its garden (D62, Carlos's V1 of 2026-12-06): its projects as flat paper cards, each
-   with its pot, pace, bar and next step to tick, a dashed New project card after them; beside them the domain agent's
-   bubble asks whether to start another, its ideas as answer pills, Something else dashed last. Nothing moves at rest:
-   a pot tips and the New project plus turns under the pointer. A narrow page puts the agent under the cards. */
+/* A domain's Overview opens with its garden (D62, Carlos's V1 of 2026-12-06): its growing projects as flat paper
+   cards, each with its pot, pace, bar and next step to tick, a dashed New project card after them (one slim row on
+   phones), and the finished ones in bloom on a shelf; beside them the domain agent, its face the page's chat button,
+   and a bubble asking whether to start another, its ideas as answer pills, Something else dashed last. Nothing moves
+   at rest: a pot tips, a flower nods and the New project plus turns under the pointer. A narrow page puts the agent
+   under the cards. */
 .domain-garden { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px 28px; align-items: start; margin: 0 0 24px; }
 .garden-head { display: flex; align-items: baseline; gap: 10px; min-height: 36px; margin-bottom: 4px; }
 .garden-head h2 { font-size: var(--text-sm); font-weight: 600; }
@@ -301,17 +303,39 @@
   padding: 16px; border: 1.5px dashed var(--line-strong); border-radius: var(--radius-card); text-align: center; transition: border-color var(--motion-quick); }
 .garden-new strong { font: 600 var(--text-lg)/1.25 var(--font-title); color: var(--ink); }
 .garden-new small { font-size: var(--text-xs); color: var(--muted); }
+.garden-new small[data-narrow] { display: none; }
 .garden-new-plus { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); transition: rotate var(--motion-settle) var(--ease-settle); }
 .garden-new:hover { border-color: var(--accent); }
 .garden-new:hover .garden-new-plus { rotate: 90deg; }
+/* Finished projects in bloom (Carlos's H3 of 2026-12-06): each plant flowering in its project's colour, in a pot of
+   that colour, standing on one wooden board; names under the board. One row, scrolling sideways when it runs out. */
+.garden-shelf { margin-top: 20px; }
+.garden-shelf ul { position: relative; list-style: none; margin: 0; padding: 0 12px 4px; display: flex; gap: 20px; overflow-x: auto; scrollbar-width: thin; }
+.garden-shelf ul::before { content: ""; position: absolute; left: 0; right: 0; top: 72px; min-width: 100%; height: 6px; border-radius: var(--radius-hair);
+  background: color-mix(in oklab, var(--ochre) 70%, var(--clay)); }
+.garden-shelf button { width: 84px; display: flex; flex-direction: column; align-items: center; color: var(--ink); border-radius: var(--radius); }
+.shelf-plant { position: relative; z-index: var(--layer-raised); height: 52px; margin-bottom: -6px; font-size: 52px; line-height: 0; }
+.shelf-plant .plant { transform-origin: 50% 90%; }
+.shelf-plant .plant g { fill: var(--hue); }
+.shelf-plant .plant circle { fill: var(--sun); }
+.shelf-pot { width: 40px; height: 26px; background: var(--hue); clip-path: polygon(0 0, 100% 0, 86% 100%, 14% 100%); }
+.garden-shelf strong { margin-top: 14px; font: 600 var(--text-xs)/1.3 var(--font-title); text-align: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.garden-shelf small { font-size: var(--text-2xs); color: var(--muted); }
+.garden-shelf button:hover .plant { animation: plant-sway 1.4s ease-in-out infinite; }
 .garden-agent { display: flex; flex-direction: column; gap: 10px; }
-.garden-agent-who { display: flex; align-items: center; gap: 10px; min-height: 36px; }
-.garden-agent-who img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
+.garden-agent-who { display: flex; align-items: center; gap: 10px; min-height: 36px; text-align: left; color: var(--ink); border-radius: var(--radius); }
+.garden-agent-face { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); }
+.garden-agent-face img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
+/* The face is the chat button: a small speech mark rides its corner; while the agent speaks in the brief the mark is all there is. */
+.garden-agent-face:has(img) .garden-agent-chat { position: absolute; right: -4px; bottom: -2px; display: grid; place-items: center; width: 18px; height: 18px;
+  border-radius: 50%; background: var(--panel); border: 1px solid var(--line-strong); }
+.garden-agent-who:hover .garden-agent-face { rotate: -6deg; }
+.garden-agent-face { transition: rotate var(--motion-settle) var(--ease-settle); }
 .garden-agent-who strong { display: block; font-size: var(--text-sm); font-weight: 600; line-height: 1.3; }
 .garden-agent-who small { color: var(--muted); font-size: var(--text-xs); }
 .garden-bubble { position: relative; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--panel); box-shadow: var(--panel-shadow); }
 /* The tail points up at the agent's face; while the agent speaks in the brief its face leaves, and so does the tail. */
-.garden-agent-who:has(img) + .garden-bubble::before { content: ""; position: absolute; top: -7px; left: 12px; width: 12px; height: 12px; background: var(--panel);
+.garden-agent:has(.garden-agent-face img) .garden-bubble::before { content: ""; position: absolute; top: -7px; left: 12px; width: 12px; height: 12px; background: var(--panel);
   border-left: 1px solid var(--line); border-top: 1px solid var(--line); rotate: 45deg; }
 .garden-bubble p { margin-bottom: 10px; color: var(--secondary); font-size: var(--text-sm); }
 .garden-ideas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
@@ -322,8 +346,18 @@
 .garden-idea:hover { border-color: var(--hue, var(--accent)); translate: 0 -1px; }
 .garden-idea-seed { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--hue); }
 .garden-idea[data-own] { border-style: dashed; color: var(--secondary); padding-left: 12px; }
-:is(.garden-idea, .garden-new, .garden-card-head):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .garden-idea, .garden-new-plus, .garden-card-head .project-pot { transition: none; } }
+:is(.garden-idea, .garden-new, .garden-card-head, .garden-agent-who, .garden-shelf button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .garden-idea, .garden-new-plus, .garden-card-head .project-pot, .garden-agent-face { transition: none; }
+  .garden-shelf button:hover .plant { animation: none; }
+}
 @container (max-width: 760px) { .domain-garden { grid-template-columns: minmax(0, 1fr); } }
+/* Phones: New project is one slim row, so the agent's ideas come up a screen (A4, 2026-12-06). */
+@media (max-width: 640px) {
+  .garden-new { min-height: 44px; flex-direction: row; justify-content: flex-start; gap: 10px; padding: 0 12px; border-radius: var(--radius-control); }
+  .garden-new-plus { width: 26px; height: 26px; }
+  .garden-new small[data-wide] { display: none; }
+  .garden-new small[data-narrow] { display: inline; margin-left: auto; }
+}
 /* A starter's seed in its colour, as a chat's proposal card shows the project it makes (ChatCards.tsx). */
 .project-idea-plant { grid-row: span 2; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50% 50% 35% 50%; font-size: 22px; background: color-mix(in oklab, var(--hue) 14%, var(--panel)); color: var(--hue); }
