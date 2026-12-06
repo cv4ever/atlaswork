@@ -84,12 +84,14 @@ adding a new one.
   dialog scrolls. Editing adds Done, Delete (Undo on the toast) and, for a task due by today, Move to tomorrow.
   Colour never tells the rows apart (Carlos's pick B over a colour per row): the shape does, and a pick is always the
   domain's accent.
-- Project ideas (D62, `ProjectIdeas` in `DomainPage.tsx`): the top of a domain page's Overview, under the band.
-  The domain agent's tilted face and "Ideas from Vital", then two or three idea cards, a dashed More ideas card that
-  opens the agent's chat with a request for another written, and a dashed New project card, on one row (sideways
-  scroll on phones). Once the domain has two projects the row folds to its heading, a button with the number of ideas
-  and a chevron that opens it. A card is flat paper: a seed in the project's colour, the title in Fraunces, its line
-  in two muted lines, the agent's tip as tooltip; it lifts 2px and its seed sways under the pointer.
+- Garden (D62, `DomainGarden` in `DomainPage.tsx`, Carlos's V1 of 2026-12-06): the top of a domain page's Overview,
+  under the band and the brief. Left, "Growing" with its count and Garden view over cards on a grid (260px and up):
+  each flat paper with the project's pot, title in Fraunces, steps and days left, its verdict as a word (accent ink;
+  Behind and No next step in clay), the bar in the project's colour and its next step as a task row on a faint wash of
+  that colour; then a dashed New project card with a plus that turns under the pointer. Right (280px), the domain
+  agent's face and name over a speech bubble whose tail points at the face: one question, the ideas as answer pills
+  (a seed dot in the idea's colour, its line as tooltip), Something else dashed. Under 760px of page the rail moves
+  under the cards. Widgets added with Customize follow the garden; a domain starts with none.
 - Person page (D71, `PersonPage` in `PersonPage.tsx`): the same band with the person's face as its round tile (photo,
   or initials in their colour's ink on a light wash), their name with its pencil (the topic dialog with its person
   part), and their domain agent's face as the chat button, which opens a chat starting "About @Sofia". Row two: who
@@ -107,7 +109,7 @@ adding a new one.
   face, an 18px title, numbered tips (`.brief-tips`, arriving one by one after the line) and Got it as a text button
   beside the action. A line seen before shows whole, without typing or the pop. Dismissed, it is a speech icon among
   the actions with the words as its tooltip; while the open chat panel shows its agent, it is the same icon without a
-  press. Nothing to say, no row. While the brief shows, "Ideas from Vital" under it leaves out the face. One face per
+  press. Nothing to say, no row. While the brief shows, the garden's rail under it leaves out the face. One face per
   agent: while an agent speaks in a brief, its face on the band becomes a dashed speech mark (`.crew-speaking`), stacks
   leave its portrait out, and the floating chat button shows a chat mark if no face is left.
 - Grid: twelve columns, 16px gaps. A half block that starts a row and can't share it with the next block takes the row.

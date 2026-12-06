@@ -232,21 +232,22 @@ export const isBuilt = (data: WorkspaceData, domain: string, starter: StarterPro
 
 /**
  * The page a picked domain starts with (PARA areas carry the ongoing standards projects don't): a habit or tracker to
- * keep an eye on, the domain's projects and tasks, what's kept. A countdown without a date asks for it on the block.
+ * keep an eye on, the domain's tasks, what's kept. Its projects open the Overview on their own (D62). A countdown
+ * without a date asks for it on the block.
  */
 export const starterDomainPages: Record<string, StarterBlock[]> = {
-  Health: [{ ...tracker("Sleep", "h"), target: 7.5 }, habit("Moved today"), { type: "projects", view: "tiles" }, tasks, kept],
-  Family: [countdown("Next birthday"), { ...habit("Called or visited"), width: "wide" }, { type: "projects", view: "tiles", width: "wide" }, kept, { type: "tasks", view: "when" }],
-  Finance: [tracker("Monthly spend", "€", "down"), { type: "tasks", view: "when", width: "half" }, { type: "projects", width: "wide" }, kept],
-  Career: [{ type: "tasks", view: "when", width: "wide" }, { type: "projects", width: "narrow" }, { type: "resources", view: "recent" }],
-  Business: [tracker("Monthly revenue", "€"), { type: "tasks", view: "when", width: "half" }, { type: "projects", width: "wide" }, kept],
-  Home: [habit("Tidied up"), { type: "tasks", view: "when", width: "half" }, { type: "projects", view: "tiles", width: "wide" }, kept],
-  Learning: [habit("Studied"), { ...goal("Books this year", "books"), target: 12 }, { type: "projects" }, tasks, kept],
-  Creative: [habit("Made something"), { type: "projects", view: "tiles", width: "half" }, tasks, kept],
-  Fitness: [habit("Trained"), tracker("Minutes active", "min"), { type: "projects" }, tasks, kept],
-  Mind: [habit("Quiet time"), habit("Wrote in the journal"), { type: "projects", view: "tiles" }, tasks, kept],
-  Friends: [habit("Reached out"), { ...countdown("Next get-together"), width: "half" }, { type: "projects", view: "tiles" }, tasks, kept],
-  Travel: [countdown("Next departure"), { type: "projects", view: "tiles", width: "wide" }, tasks, kept],
+  Health: [{ ...tracker("Sleep", "h"), target: 7.5 }, habit("Moved today"), tasks, kept],
+  Family: [countdown("Next birthday"), { ...habit("Called or visited"), width: "wide" }, { type: "tasks", view: "when", width: "wide" }, kept],
+  Finance: [tracker("Monthly spend", "€", "down"), { type: "tasks", view: "when", width: "half" }, { ...kept, width: "half" }],
+  Career: [{ type: "tasks", view: "when", width: "wide" }, kept],
+  Business: [tracker("Monthly revenue", "€"), { type: "tasks", view: "when", width: "half" }, { ...kept, width: "half" }],
+  Home: [habit("Tidied up"), { type: "tasks", view: "when", width: "half" }, { ...kept, width: "half" }],
+  Learning: [habit("Studied"), { ...goal("Books this year", "books"), target: 12 }, tasks, kept],
+  Creative: [habit("Made something"), tasks, kept],
+  Fitness: [habit("Trained"), tracker("Minutes active", "min"), tasks, kept],
+  Mind: [habit("Quiet time"), habit("Wrote in the journal"), tasks, kept],
+  Friends: [habit("Reached out"), { ...countdown("Next get-together"), width: "half" }, tasks, kept],
+  Travel: [countdown("Next departure"), tasks, { ...kept, width: "full" }],
   Pets: [countdown("Next vet visit"), { ...habit("Walked"), width: "wide" }, tasks, kept],
 };
 /** The blocks for a domain's first page, with ids; the default page when the domain has none. */

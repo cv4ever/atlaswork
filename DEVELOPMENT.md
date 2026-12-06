@@ -689,7 +689,7 @@ In a browser set to Portuguese, it covers briefs (D40 in `docs/agents-design.md`
 
 With the same disposable origin, run `checkFirstRun` from `scripts/check-first-run.mjs` the same way (about a minute; `checkBrowser` runs it too).
 It walks what a new person does (agents-design D34, D35, D62): the first run on a trial account with every default, then "Start Health's first project".
-Today's guide must speak as Vital with at least two ideas, no chips for the blocks every page has, and "Something else"; both open the project dialog in Health, an idea's Start lands on the new project, and Health's domain page shows "Ideas from Vital" without that one, with a New project card.
+Today's guide must speak as Vital with at least two ideas, no chips for the blocks every page has, and "Something else"; both open the project dialog in Health, an idea's Start lands on the new project, and Health's domain page shows Vital's ideas beside its projects without that one, with a New project card.
 Back on Today, the New domain tile plants Family, which lands on Family's page with its own agent's ideas, and the guide then speaks as that agent.
 
 ### Verification log

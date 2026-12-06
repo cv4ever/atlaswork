@@ -72,13 +72,13 @@ export async function checkFirstRun(browser, origin) {
     // Health's domain page: the same agent's ideas, without the one just built, and a New project card.
     url.search = new URLSearchParams({ domain: "Health", today: new Date().toLocaleDateString("en-CA") }).toString();
     await tab.goto(url.href);
-    await until(() => !!document.querySelector(".project-ideas"), null, 60000);
+    await until(() => !!document.querySelector(".garden-agent"), null, 60000);
     const page = await tab.evaluate(() => ({
-      heading: document.querySelector(".project-ideas h2").textContent,
-      ideas: [...document.querySelectorAll(".project-idea:not(.project-idea-new) strong")].map((item) => item.textContent),
-      own: !!document.querySelector(".project-idea-new"),
+      agent: document.querySelector(".garden-agent").getAttribute("aria-label"),
+      ideas: [...document.querySelectorAll(".garden-idea:not([data-own])")].map((item) => item.textContent),
+      own: !!document.querySelector(".garden-new"),
     }));
-    assert.equal(page.heading, "Ideas from Vital");
+    assert.equal(page.agent, "Ideas from Vital");
     assert.ok(page.ideas.length >= 2 && !page.ideas.includes(guide.ideas[0]), `the domain page's ideas leave out the built one (${page.ideas.join(", ")})`);
     assert.ok(page.own, "the domain page has a New project card");
 
@@ -90,8 +90,8 @@ export async function checkFirstRun(browser, origin) {
     await until(() => !!document.querySelector(".domain-form-suggestions"));
     await tab.evaluate(() => [...document.querySelectorAll(".domain-form-suggestions button")].find((button) => button.textContent.includes("Family")).click());
     await tab.evaluate(() => document.querySelector(".domain-submit").click());
-    await until(() => document.querySelector(".collection-page h1")?.textContent.includes("Family") && !!document.querySelector(".project-ideas"));
-    const keeper = await tab.evaluate(() => document.querySelector(".project-ideas h2").textContent.replace("Ideas from ", ""));
+    await until(() => document.querySelector(".collection-page h1")?.textContent.includes("Family") && !!document.querySelector(".garden-agent"));
+    const keeper = await tab.evaluate(() => document.querySelector(".garden-agent").getAttribute("aria-label").replace("Ideas from ", ""));
     assert.notEqual(keeper, "Atlas", "a planted domain's ideas come from its own agent");
     await tab.evaluate(() => document.querySelector(".today-button").click());
     await until((keeper) => !!document.querySelector(".first-morning .starter-picks")?.offsetParent

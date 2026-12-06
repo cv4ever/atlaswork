@@ -248,16 +248,17 @@ test("an agent proposes a page only with Arrange pages on, and Undo refuses once
     "an agent without places is offered nothing that needs one, though it may still change how it works (D69), ask another agent, offer answers to tap or show numbers and diagrams");
   const arranger = { ...agent, tools: { "arrange-pages": true } };
   const request = { agent: arranger, data };
-  assert.match(specsOf(request).find((spec) => spec.name === "arrange_page")!.lookup!.result, new RegExp(`${mine} \\(goal: The ordinary, good stuff\\.\\): projects \\(projects, pace, full\\); tasks`));
+  assert.match(specsOf(request).find((spec) => spec.name === "arrange_page")!.lookup!.result, new RegExp(`${mine} \\(goal: The ordinary, good stuff\\.\\): empty`));
   assert.equal(proposalOf({ agent, data }, { command: "arrange_page", args: { place: mine, blocks: ["tasks"] } }), undefined);
-  assert.equal(proposalOf(request, { command: "arrange_page", args: { place: mine, blocks: ["projects", "tasks", "resources"] } }), undefined, "no change, no proposal");
+  assert.equal(proposalOf(request, { command: "arrange_page", args: { place: mine, blocks: ["projects"] } }), undefined,
+    "a domain's projects open its Overview on their own, so a projects block there changes nothing (D62)");
   const page = proposalOf(request, { command: "arrange_page", args: { place: mine, blocks: [{ block: "tasks", view: "when", width: "wide" },
     { block: "nonsense" }, { block: "tasks", view: "first" }, { block: "new:projects", view: "tiles", width: "narrow" }, { block: "new:tracker" },
     { block: "resources", view: "bogus" }] } })!;
   const [change] = page.changes!;
   assert.ok(change.kind === "page");
-  assert.deepEqual(change.to.map(({ id: _id, ...block }) => block), [{ type: "tasks", view: "when", width: "wide" },
-    { type: "projects", view: "tiles", width: "narrow" }, { type: "resources" }], "unknown ids, repeats, data widgets and bad views are dropped");
+  assert.deepEqual(change.to.map(({ id: _id, ...block }) => block), [{ type: "tasks", view: "when", width: "wide" }, { type: "resources" }],
+    "unknown ids, repeats, data widgets, bad views and a domain's projects block are dropped");
   assert.equal(change.from, null);
   const applied = applyProposal(data, page);
   assert.deepEqual(applied.data.domains[0].widgets, change.to);

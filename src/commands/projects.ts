@@ -165,7 +165,7 @@ export const arrange_page: CommandDef = {
     }).filter((line) => (budget -= line.length + 1) > 0);
     return {
       description: "Propose how one domain or project page is arranged: its whole list of blocks, top to bottom."
-        + " Keep a block by its id, or add tasks, projects or resources as new:tasks, new:projects or new:resources; view and width change how it draws."
+        + " Keep a block by its id, or add tasks or resources as new:tasks or new:resources, and on a project's page new:projects; a domain's projects show on their own. View and width change how it draws."
         + " Set up new trackers, goals, countdowns, habits, checklists or milestones in their own lists and place each as new: and its title."
         + " A block left out is removed; a data widget left out is put away with what it logged.",
       progress: "Arranging the page",
@@ -222,20 +222,22 @@ export const arrange_page: CommandDef = {
       const name = shown.some((block) => block.id === asked) || !elsewhere ? asked : elsewhere.type;
       const fresh = (recordWidgets as readonly string[]).includes(name) ? { id: `${name}-${crypto.randomUUID().slice(0, 8)}`, type: name as Widget } : undefined;
       // Models often name a widget instead of a block id (seen 2026-11-06): that means its first unused block, or a new
-      // one when the page has none of that kind; a repeat adds nothing.
+      // one when the page has none of that kind; a repeat adds nothing, also on a page that started with none.
       const ofType = shown.filter((block) => block.type === name);
       const base = added ? fresh : shown.find((block) => block.id === name)
-        ?? (ofType.length ? ofType.find((block) => !to.some((item) => item.id === block.id)) : fresh);
+        ?? (ofType.length ? ofType.find((block) => !to.some((item) => item.id === block.id)) : to.some((block) => block.type === name) ? undefined : fresh);
       if (!base || to.some((block) => block.id === base.id)) continue;
       to.push(look(base, entry.view ?? inView, entry.width ?? inWidth));
     }
     // A widget set up but not placed still goes on the page, after the rest.
     to.push(...[...setUp.values()].filter((made) => !to.some((block) => block.id === made.id)).slice(0, Math.max(0, 12 - to.length)));
-    if (!to.length || layoutOf(to) === layoutOf(shown)) return undefined;
+    // A domain's projects open its Overview on their own (D62), so a domain page takes no projects block.
+    const placed = home.projectId ? to : to.filter((block) => block.type !== "projects");
+    if (!placed.length || layoutOf(placed) === layoutOf(shown)) return undefined;
     const record = home.projectId ? request.data.projects.find((project) => project.id === home.projectId)
       : request.data.domains.find((domain) => domain.name === home.domain);
     return { ...pending(id), projectId: home.projectId, items: [],
-      changes: [{ kind: "page", place, title: request.workspace.nameOf(home), from: record?.widgets ?? null, to }] };
+      changes: [{ kind: "page", place, title: request.workspace.nameOf(home), from: record?.widgets ?? null, to: placed }] };
   },
 };
 export const review_changes: CommandDef = {

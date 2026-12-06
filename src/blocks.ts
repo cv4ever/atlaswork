@@ -149,8 +149,12 @@ export type Block = {
 export const shownBlocks = (blocks: Block[]) => blocks.filter((block) => !block.removed);
 export const viewOf = (block: Block) => block.view && block.view in widgetKinds[block.type].views ? block.view : Object.keys(widgetKinds[block.type].views)[0];
 
-/** Each domain overview and project page starts from these until you or an agent change it. Today uses `Session.widgets`. */
+/**
+ * Each domain overview and project page starts from these until you or an agent change it. Today uses `Session.widgets`.
+ * A domain's projects and its agent's ideas open its Overview on their own (D62), and its tasks and resources have
+ * their own sections, so a domain starts with no blocks.
+ */
 export const defaultPages: Record<"domain" | "project", Block[]> = {
-  domain: [{ id: "projects", type: "projects" }, { id: "tasks", type: "tasks" }, { id: "resources", type: "resources" }],
+  domain: [],
   project: [{ id: "resources", type: "resources" }, { id: "tasks", type: "tasks" }],
 };

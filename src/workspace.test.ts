@@ -48,12 +48,20 @@ test("a page only loses a data widget when it's purged: leaving it out or resett
 
   const reset = resetPage(restored, home, "2026-11-05").data;
   assert.deepEqual(page(reset)!.at(-1), { ...sleep, removed: "2026-11-05" }, "the default comes back with the tracker put away");
-  assert.equal(page(resetPage(start, home, "2026-11-05").data)!.length, 4, "the default's three blocks, then the tracker");
+  assert.equal(page(resetPage(start, home, "2026-11-05").data)!.length, 1, "the default has no blocks, then the tracker");
   assert.equal(page(resetPage(empty, home, "2026-11-05").data), undefined, "nothing to keep: the default itself");
 
   assert.deepEqual(page(purgeBlock(start, home, "sleep").data), [sleep, tasks], "a block on show is never purged");
   assert.deepEqual(page(purgeBlock(reset, home, "sleep").data)!.some((block) => block.id === "sleep"), false);
   assert.throws(() => arrangePage(start, "missing-project", [], "2026-11-05"), /page no longer exists/);
+});
+
+test("a domain's stored projects block is dropped on load, since its projects open the Overview on their own (D62)", () => {
+  const sleep = { id: "sleep", type: "tracker" as const, entries: [] };
+  const stored = { ...normalize(null).data, domains: [{ ...defaultDomain, widgets: [{ id: "projects", type: "projects" as const }, sleep] }] };
+  const { data, changes } = normalize(stored);
+  assert.deepEqual(data.domains[0].widgets, [sleep]);
+  assert.ok(changes.domains, "the cleaned domains are saved");
 });
 
 /** A proposal drawn from a note, as agents made them before live models; older chats still hold some. */

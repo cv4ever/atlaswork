@@ -64,10 +64,9 @@ export async function checkBriefs(browser, origin) {
     // Health's "Annual check-ups done": Vital welcomes it with the starter's tip and an English due date.
     await press("Health", true);
     await until(() => document.querySelector(".collection-page h1")?.textContent.includes("Health"));
-    // Health has four projects, so its ideas start folded to their heading (D62).
-    await click(".project-ideas-toggle");
-    await until(() => [...document.querySelectorAll(".project-idea")].some((button) => button.textContent.startsWith("Annual check-ups done")));
-    await tab.evaluate(() => [...document.querySelectorAll(".project-idea")].find((button) => button.textContent.startsWith("Annual check-ups done")).click());
+    // The ideas wait beside Health's projects, in Vital's bubble (D62).
+    await until(() => [...document.querySelectorAll(".garden-idea")].some((button) => button.textContent.startsWith("Annual check-ups done")));
+    await tab.evaluate(() => [...document.querySelectorAll(".garden-idea")].find((button) => button.textContent.startsWith("Annual check-ups done")).click());
     await until(() => !!document.querySelector(".project-form"));
     await tab.evaluate(() => document.querySelector(".project-form button[type=submit]").click());
     await until(() => document.querySelectorAll(".brief-tips li").length === 3 && !document.querySelector(".brief-tips[hidden]"));

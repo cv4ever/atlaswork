@@ -1,6 +1,6 @@
-// The projects widget: a domain's projects on its overview, the rest of the domain on a project's page, every live
-// project on Today (the six most pressing). By pace (each a plant in a pot, a bar and its verdict; a stalled one
-// offers "Add a step"), as plant tiles, or as each project's next task.
+// The projects widget: the rest of the domain on a project's page, every live project on Today (the six most
+// pressing). A domain's own projects grow at the top of its Overview instead (DomainPage.tsx, D62). By pace (each a
+// plant in a pot, a bar and its verdict; a stalled one offers "Add a step"), as plant tiles, or as each project's next task.
 import { Fragment } from "react";
 import type { CSSProperties } from "react";
 import { ArrowRight, FolderOpen, Plus } from "lucide-react";
@@ -10,34 +10,27 @@ import type { Block } from "../blocks.ts";
 import { projectInk } from "../look.ts";
 import { domainKey, tabKey } from "../place.ts";
 import Plant from "../Plant.tsx";
-import type { ShownDomain } from "../view.ts";
 import { BlockHeading } from "./BlockHeading.tsx";
 import { dueWords } from "./due.ts";
 import { pacedProjects } from "./paced.ts";
 import type { PacedProject } from "./paced.ts";
 import { TaskRows } from "./TaskRows.tsx";
 
-export function ProjectsWidget({ block, domain }: { block: Block; domain?: ShownDomain }) {
+export function ProjectsWidget({ block }: { block: Block }) {
   const { actions } = useApp();
   const today = useView((view) => view.today);
   const live = useView((view) => view.visible);
   const overviewProject = useView((view) => view.screen.projectPage);
-  const neighbours = domain ? domain.projects
-    : overviewProject ? live.domainProjects.filter((project) => project.id !== overviewProject.id) : live.projects;
+  const neighbours = overviewProject ? live.domainProjects.filter((project) => project.id !== overviewProject.id) : live.projects;
   const view = viewOf(block);
-  const title = domain ? "Projects" : overviewProject ? `Elsewhere in ${overviewProject.area}` : "Things taking shape";
-  const action = domain
-    ? <span><button className="text-button" onClick={() => actions.openTab("projects")}>Garden view</button>{" · "}
-      <button className="text-button" onClick={() => actions.newProject()}><Plus size={14} />New project</button></span>
-    : <button className="text-button" onClick={() => actions.openTab(overviewProject ? domainKey(overviewProject.area) : "domains")}>
-        {overviewProject ? "Domain overview" : "All domains"} <ArrowRight size={14} /></button>;
-  // A domain page opens with its agent's ideas (D62), so its empty list points there rather than repeating them.
-  const empty = !neighbours.length && <p className="domain-fallow">Fallow for now.{" "}
-    {domain ? "Pick one of the ideas above, or name your own." : "A project will take root here."}</p>;
+  const title = overviewProject ? `Elsewhere in ${overviewProject.area}` : "Things taking shape";
+  const action = <button className="text-button" onClick={() => actions.openTab(overviewProject ? domainKey(overviewProject.area) : "domains")}>
+    {overviewProject ? "Domain overview" : "All domains"} <ArrowRight size={14} /></button>;
+  const empty = !neighbours.length && <p className="domain-fallow">Fallow for now. A project will take root here.</p>;
   const paced = pacedProjects(neighbours, live.tasks, today);
   const openProject = (id: string) => actions.openTab(tabKey({ kind: "project", id }));
-  // Today shows the most pressing few; a domain or project page lists them all.
-  const shown = domain || overviewProject ? paced : paced.slice(0, 6);
+  // Today shows the most pressing few; a project page lists them all.
+  const shown = overviewProject ? paced : paced.slice(0, 6);
   const more = shown.length < paced.length && <p className="widget-caption">The {shown.length} most pressing of {paced.length}.</p>;
   if (view === "tiles")
     return (

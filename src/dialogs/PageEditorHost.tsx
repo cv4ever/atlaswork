@@ -3,6 +3,7 @@ import { useApp, useView } from "../appContext.ts";
 import { todayCards } from "../session.ts";
 import type { TodayCard } from "../session.ts";
 import { PageEditor } from "../dataBlocks/PageEditor.tsx";
+import { parseHome } from "../place.ts";
 
 export function PageEditorHost() {
   const { actions } = useApp();
@@ -25,6 +26,7 @@ export function PageEditorHost() {
       ))}
     </div>
   );
-  return <PageEditor name={page.name} blocks={page.blocks} today={today} custom={page.custom} todayPage={!page.place} cards={cards || undefined}
+  return <PageEditor name={page.name} blocks={page.blocks} today={today} custom={page.custom} todayPage={!page.place}
+    domainPage={parseHome(page.place).kind === "domain"} cards={cards || undefined}
     notes={pinnable} onArrange={actions.arrangePage} onReset={actions.resetPage} onPurge={actions.purgeBlock} onClose={actions.closeModal} />;
 }

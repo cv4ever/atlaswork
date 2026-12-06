@@ -21,7 +21,7 @@ export default function PageGrid({ blocks, domain }: { blocks: Block[]; domain?:
   const projectPace = useView((view) => view.projectPace);
   const overviewProject = screen.projectPage;
   const draw = (block: Block) => block.type === "tasks" ? <TasksWidget block={block} domain={domain} />
-    : block.type === "projects" ? <ProjectsWidget block={block} domain={domain} />
+    : block.type === "projects" ? <ProjectsWidget block={block} />
     : block.type === "resources" ? <ResourcesWidget block={block} domain={domain} />
     : <DataBlock block={block} today={today} notes={screen.pinnable} pace={domain ? undefined : projectPace}
       onOpenNote={(note) => actions.openResource(note, false, [note.id])} onEditNote={(id, body) => actions.changeNote(id, { body })}

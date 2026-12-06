@@ -24,6 +24,11 @@ export function normalize(loaded: WorkspaceData | null, legacyDomains: Domain[] 
   const blocks = <T extends Block[] | null | undefined>(list: T): T =>
     (list && list.map((item) => typeof item === "string" ? { id: item, type: item } : item)) as T;
   if (domains.some((domain) => named(domain.widgets))) domains = domains.map((domain) => ({ ...domain, widgets: blocks(domain.widgets) }));
+  // A domain's projects open its Overview on their own since 2026-12-06 (D62), so a projects block there would list
+  // them twice; it keeps no data of its own.
+  const listsProjects = (domain: Domain) => !!domain.widgets?.some((block) => block.type === "projects");
+  if (domains.some(listsProjects)) domains = domains.map((domain) => listsProjects(domain)
+    ? { ...domain, widgets: domain.widgets!.filter((block) => block.type !== "projects") } : domain);
   const paged = data.projects.filter((project) => named(project.widgets)).map((project) => ({ ...project, widgets: blocks(project.widgets) }));
   // Notes and tasks saved before ownership existed inherit their project's domain, or the default. Topic resources have none.
   const projectArea = new Map(data.projects.map((project) => [project.id, project.area]));

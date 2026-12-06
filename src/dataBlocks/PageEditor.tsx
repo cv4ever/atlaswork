@@ -103,11 +103,12 @@ function RemovedBlock({ block, today, restore, purge }: { block: Block; today: s
 
 /**
  * Arranges one page: which blocks, in what order, drawn how and how wide, and each data block's own settings. Today
- * offers record widgets only. Changes save as they're made: `onArrange` gets the blocks to show, and Workspace puts
- * away any data widget left out (listed under the page until restored or purged); `onReset` returns to the default.
+ * offers record widgets only; a domain page leaves out projects, which open its Overview on their own (D62). Changes
+ * save as they're made: `onArrange` gets the blocks to show, and Workspace puts away any data widget left out (listed
+ * under the page until restored or purged); `onReset` returns to the default.
  */
-export function PageEditor({ name, blocks, today, notes, custom, todayPage, cards, onArrange, onReset, onPurge, onClose }: {
-  name: string; blocks: Block[]; today: string; notes: Note[]; custom: boolean; todayPage: boolean;
+export function PageEditor({ name, blocks, today, notes, custom, todayPage, domainPage, cards, onArrange, onReset, onPurge, onClose }: {
+  name: string; blocks: Block[]; today: string; notes: Note[]; custom: boolean; todayPage: boolean; domainPage: boolean;
   /** Today's own cards, as switches above its widgets. */
   cards?: ReactNode;
   onArrange: (shown: Block[]) => void; onReset: () => void; onPurge: (id: string) => void; onClose: () => void;
@@ -129,7 +130,8 @@ export function PageEditor({ name, blocks, today, notes, custom, todayPage, card
   const remove = (block: Block) => onArrange(shown.filter((item) => item.id !== block.id));
   const restore = (block: Block) => onArrange([...shown, block]);
   const kinds = (todayPage ? recordWidgets : Object.keys(widgetKinds) as Widget[])
-    .filter((type) => !todayPage || !shown.some((block) => block.type === type));
+    .filter((type) => !todayPage || !shown.some((block) => block.type === type))
+    .filter((type) => !domainPage || type !== "projects");
   return (
     <Dialog title={`Arrange ${name}`} onClose={onClose}>
       <p className="dialog-description">{todayPage ? "Choose Today's cards, then the widgets under Keep going, in order." : `${plural(shown.length, "widget")} on ${name}'s page. Only this page changes.`}</p>
