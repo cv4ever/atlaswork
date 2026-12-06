@@ -31,7 +31,7 @@ import type { Step } from "./room/types.ts";
 import { transcriptWindow } from "./chat/transcriptWindow.ts";
 import { useTranscriptScroll } from "./chat/useTranscriptScroll.ts";
 import { ConversationSwitcher, summaryOf, useReading, whenOf } from "./chat/ConversationSwitcher.tsx";
-import { ConversationLeaves, ReadingEnd, ReadingLeaf } from "./chat/Leaves.tsx";
+import { ConversationLeaves, EarlierLeaves, ReadingEnd, ReadingLeaf } from "./chat/Leaves.tsx";
 
 /** An agent's colour, for its bubble's tint (D93): its chat's, which is its home domain's hue (none: a neutral tint); Atlas when none is named. */
 const hueIn = (chats: ChatEntry[], agentId = "atlas") => chats.find((entry) => entry.id === `agent:${agentId}`)?.hue;
@@ -226,10 +226,10 @@ export default function AgentPanel(props: {
       <ChatHeader current={current} threadId={thread.id} switcher={switcher} meta={meta} status={reading ? undefined : status} session={session}
         finding={findable ? { open: !!find } : undefined} details={props.details} canNew={canNew} named={!embedded} onShowWaiting={showWaiting}
         onFind={() => (find ? setFind(null) : openFind())} onNewSession={thinking ? undefined : onNewSession} onExpand={onExpand} onClose={onClose}
-        onList={props.onList} />
+        onList={props.onList} leaves={<EarlierLeaves past={past} hidden={!!reading} messages={thread.messages} now={now} onRead={onRead} />} />
       {find && <FindBar find={find} found={found} current={findIndex} onFind={setFind} onEscape={() => { setFind(null); composer.current?.focus(); }} />}
-      {/* Earlier conversations as calendar leaves (D94): folded to stubs in the live chat, open while one is read. */}
-      {past.length > 0 && <ConversationLeaves past={past} reading={reading} messages={thread.messages} now={now} onRead={onRead} />}
+      {/* Earlier conversations as calendar leaves (D94): behind the header's leaf in the live chat, a row while one is read. */}
+      {reading && <ConversationLeaves past={past} reading={reading} messages={thread.messages} now={now} onRead={onRead} />}
       <div className="agent-transcript" ref={transcript} aria-live="polite" aria-relevant="additions">
         {/* The welcome belongs to an empty chat: once anything is written it's gone (D93). */}
         {!reading && !shown.length && !typing && <Welcome agent={room ? undefined : current.agents[0]} welcome={welcome} />}

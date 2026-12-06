@@ -726,31 +726,25 @@ img.vendor-mark { width: 12px; height: 12px; }
 .works-on-dot { flex: none; width: 8px; height: 8px; margin: 0 2px; border-radius: 50%; background: var(--line-strong); }
 .works-on-dot[data-on] { background: var(--accent); }
 
-/* A chat's earlier conversations as tear-off calendar leaves (D94, chat/Leaves.tsx). In the live chat they fold to a
-   row of stubs, weekday and day with Now lit at the end, that unfold over the transcript on a raised panel when pointed
-   at or tabbed into, as the top bar's domain bars do; while one is read the row stays open with a dashed gap where it hung. */
-.leaves-slot { position: relative; z-index: var(--layer-raised); flex: none; height: 40px; }
-.leaves-slot[data-open] { height: auto; }
-.conversation-leaves { position: absolute; inset: 0 0 auto; display: flex; gap: 8px; padding: 6px 20px; overflow-x: auto; scrollbar-width: thin;
-  background: var(--panel); border-bottom: 1px solid var(--line); transition: padding var(--motion-settle) var(--ease-settle), box-shadow var(--motion-settle) var(--ease-settle); }
-.leaves-slot[data-open] > .conversation-leaves { position: static; padding-block: 12px; }
+/* A chat's earlier conversations as tear-off calendar leaves (D94, chat/Leaves.tsx). In the live chat they wait behind
+   a small calendar leaf among the header's icons, its band over the count, and drop as a row of leaves; while one is
+   read the row stays open under the header with a dashed gap where it hung. */
+.mini-leaf { display: grid; grid-template-rows: 5px 1fr; width: 18px; height: 20px; overflow: hidden; border: 1.5px solid currentColor; border-radius: var(--radius-xs); }
+.mini-leaf::before { content: ""; background: currentColor; }
+.mini-leaf > span { display: grid; place-items: center; font-size: var(--text-2xs); font-weight: 700; line-height: 1; }
+.leaves-button[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent-ink); }
+.leaves-drop { display: flex; gap: 8px; max-width: min(720px, calc(100vw - 32px)); padding: 12px; overflow-x: auto; scrollbar-width: thin; background: var(--panel);
+  border: 1px solid var(--line); border-radius: var(--radius-control); box-shadow: var(--shadow); outline: none; animation: header-in var(--motion-quick) var(--ease-settle); }
+.conversation-leaves { flex: none; display: flex; gap: 8px; padding: 12px 20px; overflow-x: auto; scrollbar-width: thin; border-bottom: 1px solid var(--line); }
 .agent-panel-embedded .conversation-leaves { padding-inline: max(20px, calc((100% - 860px) / 2)); }
-.leaf { flex: none; display: grid; justify-items: start; width: 64px; padding: 0; overflow: hidden; text-align: left; background: var(--panel);
-  border: 1px solid var(--line); border-radius: var(--radius-md); transition: width var(--motion-settle) var(--ease-settle), translate var(--motion-quick) var(--ease-settle); }
-.leaf-band { justify-self: stretch; padding: 2px 8px; font-size: var(--text-2xs); font-weight: 600; text-transform: uppercase; text-align: center;
-  color: var(--secondary); background: var(--recessed); white-space: nowrap; }
-.leaf > strong, .leaf > small, .leaf .leaf-month { display: none; }
+.leaf { flex: none; display: grid; justify-items: start; width: 156px; padding: 0; overflow: hidden; text-align: left; cursor: pointer; background: var(--panel);
+  border: 1px solid var(--line); border-radius: var(--radius-md); transition: translate var(--motion-quick) var(--ease-settle), border-color var(--motion-quick) var(--ease-settle); }
+.leaf-band { justify-self: stretch; padding: 2px 10px; font-size: var(--text-2xs); font-weight: 600; text-transform: uppercase; white-space: nowrap;
+  color: var(--secondary); background: var(--recessed); border-bottom: 1px dashed var(--line-strong); }
 .leaf > strong { max-width: 100%; padding: 6px 10px 0; font-size: var(--text-sm); font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .leaf > small { max-width: 100%; padding: 0 10px 8px; font-size: var(--text-xs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .leaf.now .leaf-band { color: var(--on-accent); background: var(--accent); }
-.leaf:hover { translate: 0 -2px; }
-/* Unfolded: pointed at, tabbed into, or open while one is read. */
-.leaves-slot:not([data-open]) > .conversation-leaves:is(:hover, :focus-within) { padding-block: 12px; box-shadow: var(--shadow-drop); }
-:is(.leaves-slot[data-open], .conversation-leaves:hover, .conversation-leaves:focus-within) .leaf { width: 156px; }
-:is(.leaves-slot[data-open], .conversation-leaves:hover, .conversation-leaves:focus-within) .leaf-band { text-align: left; border-bottom: 1px dashed var(--line-strong); }
-:is(.leaves-slot[data-open], .conversation-leaves:hover, .conversation-leaves:focus-within) :is(.leaf > strong, .leaf > small) { display: block; }
-:is(.leaves-slot[data-open], .conversation-leaves:hover, .conversation-leaves:focus-within) .leaf-month { display: inline; }
-.leaf.now[aria-current] { rotate: -2deg; border-color: var(--accent); }
+.leaf:hover, .leaf[data-highlighted] { translate: 0 -2px; border-color: var(--accent); }
 .leaf-gap { flex: none; display: grid; place-items: center; width: 156px; border: 1.5px dashed var(--line-strong); border-radius: var(--radius-md);
   font-size: var(--text-xs); color: var(--muted); }
 /* The one being read, as one big leaf: its date band, a dashed fold, then the older ruled paper the conversation sits on. */

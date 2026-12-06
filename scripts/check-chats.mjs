@@ -121,8 +121,9 @@ export async function checkChats(browser, origin) {
     await click('.chats-page .agent-header-actions [aria-label^="New conversation"]');
     // New shows only while there is a conversation to end, so a clear chat drops it rather than greying it out (D29).
     await until(() => !document.querySelector('.chats-page .agent-header-actions [aria-label^="New conversation"]')
-      && [...document.querySelectorAll(".chats-page .conversation-leaves .leaf:not(.now)")].some((leaf) => /Anything due\?/.test(leaf.textContent)));
-    // The leaves name the folded conversation (D94), so read the messages themselves.
+      && /earlier conversation/.test(document.querySelector(".chats-page .leaves-button")?.getAttribute("aria-label") ?? "")
+      && !document.querySelector(".chats-page .conversation-leaves"));
+    // The header's leaf counts the folded conversation and no row takes height in the live chat (D94), so read the messages themselves.
     assert.doesNotMatch(await tab.evaluate(() => [...document.querySelectorAll(".chats-page .chat-message")].map((row) => row.textContent).join("\n")),
       /Anything due\?/, "New conversation clears the chat");
     // Starters suggest a first message only while the chat is empty and so is the box (D13).
@@ -164,9 +165,11 @@ export async function checkChats(browser, origin) {
     await until(() => /Now · /.test(document.querySelector(".conversation-list[data-open]")?.textContent ?? ""));
     await tab.press("Escape");
     await until(() => !document.querySelector(".conversation-list[data-open]"));
-    // A leaf reads its conversation on its own as a big leaf with a gap where it hung; what came of it takes the box's place
-    // until Back to now (D94).
-    await tab.evaluate(() => [...document.querySelectorAll(".chats-page .conversation-leaves .leaf:not(.now)")].findLast((leaf) => /Anything due\?/.test(leaf.textContent)).click());
+    // The header's leaf drops the leaves; one reads its conversation on its own as a big leaf with a gap where it hung,
+    // and what came of it takes the box's place until Back to now (D94).
+    await click(".chats-page .leaves-button");
+    await until(() => [...document.querySelectorAll(".leaves-drop .leaf")].some((leaf) => /Anything due\?/.test(leaf.textContent)));
+    await tab.evaluate(() => [...document.querySelectorAll(".leaves-drop .leaf")].find((leaf) => /Anything due\?/.test(leaf.textContent)).click());
     await until(() => /Anything due\?/.test(document.querySelector(".chats-page .agent-transcript").textContent)
       && !/Budget check\?/.test(document.querySelector(".chats-page .agent-transcript").textContent)
       && !!document.querySelector(".chats-page .reading-leaf") && !!document.querySelector(".chats-page .leaf-gap")

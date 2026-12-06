@@ -1,8 +1,8 @@
 // A chat's header (agents-design D29). The rail already shows the face, so the header is the name: large, its hand-drawn
 // underline drawn in when you arrive; then the conversation on screen, whose title opens this chat's conversations
 // (chat/ConversationSwitcher.tsx), and a status when there is one to act on. Its actions are about this chat: in the
-// side panel New conversation, Open as a page and Close; on the Chats page (`named` off, the tab above names the chat)
-// Find, New conversation and About, while the page's own controls (side panel, close) sit at the tab bar's end.
+// side panel the earlier conversations' leaf (D94), New conversation, Open as a page and Close; on the Chats page (`named` off, the tab above names the chat)
+// the leaf, Find, New conversation and About, while the page's own controls (side panel, close) sit at the tab bar's end.
 import type { CSSProperties, ReactNode } from "react";
 import { ChevronLeft, Info, Maximize2, Search, SquarePen, X } from "lucide-react";
 import { AvatarStack } from "../AvatarStack.tsx";
@@ -12,11 +12,13 @@ import type { SessionInfo } from "./sessionInfo.ts";
 
 type Status = { kind: string; text: string };
 
-export function ChatHeader({ current, threadId, switcher, meta, status, session, finding, details, canNew, named = true, onShowWaiting, onFind,
+export function ChatHeader({ current, threadId, switcher, leaves, meta, status, session, finding, details, canNew, named = true, onShowWaiting, onFind,
   onNewSession, onExpand, onClose, onList }: {
   current: ChatEntry; threadId: string;
   /** The conversation switcher, titled by the conversation on screen. */
   switcher: ReactNode;
+  /** The calendar leaf that drops this chat's earlier conversations (agents-design D94), first among the actions. */
+  leaves?: ReactNode;
   /** A quiet line after the title: how long it runs, or who they are while the chat is clear. */
   meta?: string;
   status?: Status; session: SessionInfo;
@@ -58,6 +60,7 @@ export function ChatHeader({ current, threadId, switcher, meta, status, session,
           : <small className="agent-status" data-kind={actionable.kind} role="status">{actionable.text}</small>)}
       </span>
       <span className="agent-header-actions">
+        {leaves}
         {finding && <Tip label="Find in this chat (Ctrl F)"><button className="icon-button" aria-label="Find in this chat" aria-pressed={finding.open}
           onClick={onFind}><Search size={16} /></button></Tip>}
         {canNew && onNewSession && (named
