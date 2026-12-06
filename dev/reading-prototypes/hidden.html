@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="stylesheet" href="../chat-voices-prototypes/prototypes.css" />
+    <link rel="stylesheet" href="./reading.css" />
+    <link rel="stylesheet" href="./leaves.css" />
+    <link rel="stylesheet" href="./hidden.css" />
+    <title>Leaves out of the way · Atlaswork mockups</title>
+  </head>
+  <body>
+    <main class="page">
+      <h1>Leaves out of the way</h1>
+      <p class="lede">The stub row costs 40px in every chat for something you open now and then. Four ways to keep the leaves one step away and give the conversation its height back. In all four, reading an old conversation still opens it as the torn-out leaf with the row open (D94). Each frame is live: find the leaves, pick one, go back to now.</p>
+
+      <div class="toolbar" role="group" aria-label="Show">
+        <span>Mode</span>
+        <span class="seg"><button data-theme-pick="light" aria-pressed="true">Light</button><button data-theme-pick="dark" aria-pressed="false">Dark</button></span>
+        <button class="quiet" data-reset>Reset the demos</button>
+      </div>
+
+      <h2>A1 · A leaf in the header <span class="rec">Recommended</span></h2>
+      <ul class="tradeoffs"><li><b>For:</b> zero rows. A small calendar leaf sits with the header's icons, its band saying how many earlier conversations there are; its words are in the tooltip. A click drops the leaves over the transcript; a pick tears one out.</li><li><b>Against:</b> one more icon beside Find, New and About.</li></ul>
+      <div class="frames" data-hidden="a1"></div>
+
+      <h2>A2 · Inside the title's list</h2>
+      <ul class="tradeoffs"><li><b>For:</b> nothing new to see: the title already opens this chat's conversations, and now it opens them as leaves, oldest left, Now right, with the Logbook at the end. One place for the past instead of two.</li><li><b>Against:</b> the list's search and its grouping (Waiting on you, Today, Earlier) go, or move behind a second step.</li></ul>
+      <div class="frames" data-hidden="a2"></div>
+
+      <h2>A3 · Up the scroll</h2>
+      <ul class="tradeoffs"><li><b>For:</b> the past is where it always is, above: scroll to the top of the chat and the leaves wait there under "Earlier conversations". The live chat shows no chrome at all.</li><li><b>Against:</b> in a long chat you only find them by scrolling all the way up.</li></ul>
+      <div class="frames" data-hidden="a3"></div>
+
+      <h2>A4 · A page edge</h2>
+      <ul class="tradeoffs"><li><b>For:</b> a hint, not a row: under the header the edges of a few stacked pages show, 8px tall, one hairline per earlier conversation (three at most). Point at it or tab to it and the leaves peel down over the transcript.</li><li><b>Against:</b> the edge is subtle enough that some will never point at it; on a phone it's a tap target only 8px tall, so it grows to 24px there.</li></ul>
+      <div class="frames" data-hidden="a4"></div>
+    </main>
+    <script src="./icons.js"></script>
+    <script src="./leaves.js"></script>
+    <script src="./hidden.js"></script>
+  </body>
+</html>
