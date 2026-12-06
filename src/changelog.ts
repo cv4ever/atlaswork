@@ -6,6 +6,15 @@ export type Release = { day: string; title: string; changes: string[] };
 
 export const changelog: Release[] = [
   {
+    day: "2026-12-06",
+    title: "Answers you can see at a glance",
+    changes: [
+      "Ask an agent about your computers and it shows a card for each one: memory and every drive as a bar, ochre when it runs tight and clay when it's nearly full. The card stays current while it's on screen.",
+      "When an answer rests on numbers from the web or a file, the agent draws them as bars, a meter, a line or a table, marks your budget or goal, and says in a sentence what they mean.",
+      "Next steps to tap now come under the chart they're about.",
+    ],
+  },
+  {
     day: "2026-11-27",
     title: "Your crew in nine styles, and a top bar that folds away",
     changes: [
