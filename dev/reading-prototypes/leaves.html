@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="stylesheet" href="../chat-voices-prototypes/prototypes.css" />
+    <link rel="stylesheet" href="./reading.css" />
+    <link rel="stylesheet" href="./leaves.css" />
+    <title>Calendar leaves, round two · Atlaswork mockups</title>
+  </head>
+  <body>
+    <main class="page">
+      <h1>Calendar leaves, round two</h1>
+      <p class="lede">You picked O3, maybe with O1's ruled paper. Two questions: how the conversation you're reading looks (P), and what the row of leaves does while you're in the live chat (R), since a full row in every chat costs height. P and R mix freely. Every frame is live: pick a leaf, Continue it, go back to now.</p>
+
+      <div class="toolbar" role="group" aria-label="Show">
+        <span>Mode</span>
+        <span class="seg"><button data-theme-pick="light" aria-pressed="true">Light</button><button data-theme-pick="dark" aria-pressed="false">Dark</button></span>
+        <button class="quiet" data-reset>Reset the demos</button>
+      </div>
+
+      <h2>P · The conversation you're reading</h2>
+
+      <h3><span class="code">P1</span> Dashed frame, as in O3</h3>
+      <ul class="tradeoffs"><li><b>For:</b> quiet; the frame and its "read only" label do the work.</li><li><b>Against:</b> nothing about it says "past" except the words; it could be any panel.</li></ul>
+      <div class="frames" data-frame="p1"></div>
+
+      <h3><span class="code">P2</span> Ruled paper</h3>
+      <ul class="tradeoffs"><li><b>For:</b> O1's older ruled paper fills the transcript, with its date inked as a stamp; the leaves above wear the same paper, so the page and its leaf read as one material.</li><li><b>Against:</b> the stamp and the torn leaf both say the date; two marks for one fact.</li></ul>
+      <div class="frames" data-frame="p2"></div>
+
+      <h3><span class="code">P3</span> The leaf becomes the page <span class="rec">Recommended</span></h3>
+      <ul class="tradeoffs"><li><b>For:</b> the leaf you pick tears out of the row (a dashed gap stays where it hung) and opens below as one big calendar leaf: its date band, a dashed fold, then ruled paper with the conversation. The date says itself once, and "torn from the calendar" is the whole idea of looking back.</li><li><b>Against:</b> the most to draw; the band takes 34px off the transcript.</li></ul>
+      <div class="frames" data-frame="p3"></div>
+
+      <h2>R · The leaves while you're in the live chat</h2>
+      <p class="thesis">These frames show the live chat, with P3 behind any leaf you open.</p>
+
+      <h3><span class="code">R1</span> Always the full row</h3>
+      <ul class="tradeoffs"><li><b>For:</b> every conversation in view, one tap away.</li><li><b>Against:</b> 90px of height in every chat, including the side panel, for something you open now and then.</li></ul>
+      <div class="frames" data-frame="r1"></div>
+
+      <h3><span class="code">R2</span> Stubs that unfold <span class="rec">Recommended</span></h3>
+      <ul class="tradeoffs"><li><b>For:</b> in the live chat the leaves fold to a 30px row of stubs (weekday and day), Now lit at the end; pointing at the row or tabbing into it unfolds them to full leaves. The same rule as the folded domain bars on the top bar.</li><li><b>Against:</b> on a phone the unfold is a tap, one more step than R1.</li></ul>
+      <div class="frames" data-frame="r2"></div>
+
+      <h3><span class="code">R3</span> Only the Previous tab</h3>
+      <ul class="tradeoffs"><li><b>For:</b> the live chat stays as it is today; tapping Previous unrolls the leaves and opens the last one.</li><li><b>Against:</b> you don't see that there are other conversations until you open one.</li></ul>
+      <div class="frames" data-frame="r3"></div>
+    </main>
+    <script src="./icons.js"></script>
+    <script src="./leaves.js"></script>
+  </body>
+</html>

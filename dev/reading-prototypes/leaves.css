@@ -1,0 +1,40 @@
+/* Calendar leaves, round two. Builds on reading.css's O3 leaves. */
+
+/* P2 · the leaves on the same older ruled paper as the page. */
+.leaves.paper .cal-leaf { background: repeating-linear-gradient(to bottom, transparent 0 15px, color-mix(in oklab, var(--ochre) 16%, transparent) 15px 16px),
+  color-mix(in oklab, var(--ochre) 6%, var(--panel)); }
+.o3.p2 .face:not(.tiny) { filter: grayscale(0.55) sepia(0.2); }
+.o3.p2 .t1 .b { background: var(--panel); border: 1px solid color-mix(in oklab, var(--ochre) 30%, var(--line)); box-shadow: var(--shadow-raised); }
+.o3.p2 .t1.you .b { background: color-mix(in oklab, var(--ochre) 10%, var(--panel)); }
+.o3.p2 .date-stamp { animation: stamp var(--motion-pop) var(--ease-spring); }
+
+/* P3 · the leaf you pick leaves a gap in the row and opens below as one big leaf: date band, dashed fold, ruled paper. */
+.cal-gap { flex: none; display: grid; place-items: center; width: 156px; border: 1.5px dashed var(--line-strong); border-radius: var(--radius-md);
+  font-size: var(--text-xs); color: var(--muted); }
+.big-leaf { display: flex; flex-direction: column; min-height: calc(100% - 36px); margin: 16px 24px 20px; overflow: hidden;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-raised); transform-origin: top center; }
+.big-band { flex: none; display: flex; align-items: baseline; gap: 10px; padding: 8px 18px; color: var(--accent-ink); background: var(--accent-soft);
+  border-bottom: 1.5px dashed var(--line-strong); }
+.big-date { font-size: var(--text-sm); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.big-band small { font-size: var(--text-xs); color: var(--secondary); }
+.big-body { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 20px 22px;
+  background: repeating-linear-gradient(to bottom, transparent 0 31px, color-mix(in oklab, var(--ochre) 16%, transparent) 31px 32px) local,
+  color-mix(in oklab, var(--ochre) 6%, var(--panel)); }
+.big-body .face:not(.tiny) { filter: grayscale(0.55) sepia(0.2); }
+.big-body .t1 .b { background: var(--panel); border: 1px solid color-mix(in oklab, var(--ochre) 30%, var(--line)); }
+.big-body .t1.you .b { background: color-mix(in oklab, var(--ochre) 10%, var(--panel)); }
+.big-leaf.turn-on { animation: tear-in var(--motion-flourish) var(--ease-spring); }
+@keyframes tear-in { from { opacity: 0; translate: 0 -40px; rotate: -3deg; scale: 0.94; } }
+
+/* R2 · stubs that unfold over the transcript when pointed at or tabbed into. */
+.leaves-slot { position: relative; z-index: 3; flex: none; height: 40px; }
+.leaves.stubs { position: absolute; inset: 0 0 auto; padding: 7px 20px; background: var(--panel);
+  transition: box-shadow var(--motion-settle) var(--ease-settle), padding var(--motion-settle) var(--ease-settle); }
+.leaves.stubs .cal-leaf { width: 70px; padding-bottom: 0; transition: width var(--motion-settle) var(--ease-settle); }
+.leaves.stubs .cal-leaf .leaf-mo { border-bottom: 0; text-align: center; }
+.leaves.stubs :is(b, small, .full-day) { display: none; }
+.leaves.stubs:is(:hover, :focus-within) { padding-block: 14px 12px; box-shadow: var(--shadow-drop); }
+.leaves.stubs:is(:hover, :focus-within) .cal-leaf { width: 156px; padding-bottom: 8px; }
+.leaves.stubs:is(:hover, :focus-within) .cal-leaf .leaf-mo { border-bottom: 1px dashed var(--line-strong); text-align: left; }
+.leaves.stubs:is(:hover, :focus-within) :is(b, small) { display: block; }
+.leaves.stubs:is(:hover, :focus-within) .full-day { display: inline; }
