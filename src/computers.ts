@@ -3,7 +3,10 @@
 // Account lists them with when each was last seen, its app version (D85), whether agents may search it (D78), tidy
 // it (D79) and run commands on it (D86), and removes one, which stops its token at once and fails the work waiting for
 // it. Signed out, there are none.
-import { account } from "./account.ts";
+import { account, auth } from "./account.ts";
+import { rosterOf } from "../supabase/functions/agent/roster.ts";
+import type { ComputerRow } from "../supabase/functions/agent/roster.ts";
+import type { ComputerSeen } from "../supabase/functions/agent/contract.ts";
 
 export type Computer = { id: string; name: string; createdAt: string; lastSeen?: string; version?: string; search: boolean; tidy: boolean; commands: boolean };
 
@@ -24,6 +27,28 @@ export function computersOf(rows: unknown): Computer[] {
 export async function listComputers(): Promise<Computer[]> {
   if (!account) return [];
   return computersOf(await account.read("computers?select=id,name,created_at,last_seen,version,search,tidy,commands&order=created_at"));
+}
+
+/** How long one read of the computers' status serves every card that asks (D90): they report every five minutes. */
+const statusFresh = 30_000;
+let statusRead: { at: number; computers: Promise<ComputerSeen[]> } | undefined;
+
+/**
+ * The account's computers as their live card draws them (agents-design D90): whether each is on and its last status
+ * report, checked as the agent function checks it (`rosterOf`). Cards on screen share one read every half minute.
+ * Signed out there are none.
+ */
+export function computerStatuses(now = Date.now()): Promise<ComputerSeen[]> {
+  const reader = account;
+  if (!reader || !auth) return Promise.resolve([]);
+  if (statusRead && now - statusRead.at < statusFresh) return statusRead.computers;
+  const computers = auth.getSession().then(({ data }) => data.session
+    ? reader.read("computers?select=id,name,search,tidy,commands,last_seen,stats,stats_at&order=created_at")
+      .then((rows) => rosterOf(Array.isArray(rows) ? rows as ComputerRow[] : [], Date.now()))
+    : []);
+  statusRead = { at: now, computers };
+  computers.catch(() => { statusRead = undefined; });
+  return computers;
 }
 
 /**

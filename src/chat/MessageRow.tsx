@@ -24,6 +24,7 @@ import { Marked } from "./Marked.tsx";
 import { CalendarAdd } from "./CalendarAdd.tsx";
 import { CalendarAsk } from "./CalendarAsk.tsx";
 import { Sources } from "./SourcesLine.tsx";
+import { ReplyChart, ShownComputers } from "./ReplyVisuals.tsx";
 import { chatModelOf, modelName, vendorOf } from "../chatModel.ts";
 import type { ChatModel } from "../chatModel.ts";
 import { effortLabels } from "../ownModel.ts";
@@ -292,9 +293,17 @@ export function MessageRow({ thread, index, place, speaker, needle, readOnly, bu
       )}
       {/* One bad stored card shows its own notice instead of blanking the chat and the app (2026-11-20). */}
       <CardBoundary>
-      {message.display && <ChoiceChips display={message.display} open={chipsOpen} agent={agent} today={today}
-        onPick={readOnly ? undefined : (option) => onChoose(message.id, option)} onOwn={readOnly ? undefined : actions.onSend} />}
+      {/* The visual first, then the answers to tap: the next steps come after what they're about (D90). */}
+      {(message.display?.computers || message.display?.chart) && (
+        <div className="message-shown" inert={readOnly || undefined}>
+          {message.display.computers && <ShownComputers names={message.display.computers} />}
+          {message.display.chart && <ReplyChart chart={message.display.chart} />}
+        </div>
+      )}
       {(message.display?.blocks || message.display?.taskIds) && <ShownItems display={message.display!} readOnly={readOnly} />}
+      {/* Only a reply that offered answers gets Something else; a chart or widget alone asks nothing. */}
+      {message.display?.choices?.length ? <ChoiceChips display={message.display} open={chipsOpen} agent={agent} today={today}
+        onPick={readOnly ? undefined : (option) => onChoose(message.id, option)} onOwn={readOnly ? undefined : actions.onSend} /> : null}
       {message.display?.calendar && agent && <CalendarAsk level={message.display.calendar} agent={agent} threadId={thread.id} readOnly={readOnly}
         question={thread.messages.slice(0, index).findLast((item) => item.role === "user")} />}
       {message.remembered && (

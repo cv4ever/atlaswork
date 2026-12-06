@@ -55,10 +55,14 @@ export function rosterOf(rows: ComputerRow[], now: number): ComputerSeen[] {
   });
 }
 
-/** `snapshot` with the account's computers (D88), replacing any a browser sent; none when the account has none. */
+/**
+ * `snapshot` with the account's computers (D88), replacing any a browser sent; none when the account has none, and then
+ * no command that waits for their status either (show_computers, D90), since there is nothing to show.
+ */
 export function withRoster(snapshot: Snapshot, rows: ComputerRow[], now: number): Snapshot {
   const computers = rosterOf(rows, now);
-  return { ...snapshot, computers: computers.length ? computers : undefined };
+  return computers.length ? { ...snapshot, computers }
+    : { ...snapshot, computers: undefined, commands: snapshot.commands.filter((command) => command.after !== "computer_status") };
 }
 
 /** "Office PC, Laptop and Old PC". */

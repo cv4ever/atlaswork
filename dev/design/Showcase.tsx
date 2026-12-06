@@ -18,6 +18,7 @@ import { Section, Segments } from "./frame.tsx";
 import { Dialogs, Parts, States } from "./Parts.tsx";
 import Tokens from "./Tokens.tsx";
 import WidgetGallery from "./WidgetGallery.tsx";
+import ReplyVisualsGallery from "./ReplyVisualsGallery.tsx";
 import { useDemoApp, Workspace } from "./workspace.tsx";
 
 export default function Showcase() {
@@ -108,8 +109,10 @@ function Page() {
           {/* A project page needs a workspace of its own: one workspace shows one page at a time. */}
           <Workspace seed="demo" place="tab=project:demo-cooking"><Frame><OverviewPage /></Frame></Workspace>
         </Section>
-        <Section id="chat" title="Chat" shot={false} lede="The chat panel on the demo's conversation: speaker lines, a proposal with Apply, the composer and its context row.">
+        <Section id="chat" title="Chat" shot={false} lede="The chat panel on the demo's conversation: speaker lines, a proposal with Apply, the composer and its context row. Then what a reply draws from numbers: the computers' live cards and a chart of each kind.">
           <div className="ds-chat"><ChatPanel where="side" /></div>
+          <h3 className="ds-sub">What a reply draws</h3>
+          <ReplyVisualsGallery />
         </Section>
       </main>
     </div>

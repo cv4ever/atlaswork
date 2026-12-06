@@ -122,7 +122,10 @@ function shownLine(data: WorkspaceData, display: Display | undefined) {
     return block ? [`${block.title || widgetKinds[block.type].label} (${block.type}, ${placeName(data, place)})`] : [];
   });
   const tasks = (display.taskIds ?? []).flatMap((id) => data.tasks.find((task) => task.id === id)?.title ?? []);
+  const chart = display.chart, unit = chart?.unit ? ` ${chart.unit}` : "";
   const parts = [widgets.length && `showed ${widgets.join("; ")}`, tasks.length && `showed tasks: ${tasks.join("; ")}`,
+    display.computers?.length && `showed the computers card for ${display.computers.join(", ")}`,
+    chart && `showed a ${chart.kind} chart, “${chart.title}”: ${chart.items.map((item) => item.value === undefined ? item.label : `${item.label} ${item.value}${unit}`).join("; ")}`,
     display.choices?.length && `offered answers: ${display.choices.join(" / ")}${display.picked ? `; the person tapped “${display.picked}”` : ""}`,
     display.calendar && `asked to use their Google Calendar (${display.calendar})`].filter(Boolean);
   return parts.length ? `\n[In this reply you ${parts.join("; ")}.]` : "";
@@ -245,19 +248,22 @@ export function computerFolders(data: WorkspaceData, places: { projectId: string
 }
 
 /**
- * The reply's drafts (its one proposal and its one show, D64; an older function sends a show as the draft) as a
- * Proposal, a Handoff, an Ask, a Display or a dialog's Fill, bound to the identities of the selection the request was built from.
+ * The reply's drafts (its one proposal and its shows, D64; an older function sends a show as the draft, and since D90
+ * several shows come as a list) as a Proposal, a Handoff, an Ask, a Display or a dialog's Fill, bound to the identities
+ * of the selection the request was built from. The shows merge into one Display, each filling its own part.
  */
 export function draftsOf(request: AgentRequest, drafts: unknown[], selected: AgentWorkspace = agentWorkspace(request)):
   { proposal?: Proposal; handoff?: Handoff; ask?: Ask; display?: Display; fill?: Fill } {
-  const given = drafts.filter((draft) => draft !== undefined && draft !== null);
+  const given = drafts.flat().filter((draft) => draft !== undefined && draft !== null);
   const first = <T,>(bind: (draft: unknown) => T | undefined) => given.reduce<T | undefined>((found, draft) => found ?? bind(draft), undefined);
   if (request.form) {
     const fill = first((draft) => fillOf(request, draft, selected));
     return fill ? { fill } : {};
   }
   const proposal = first((draft) => proposalOf(request, draft, selected)), handoff = first((draft) => handoffOf(request, draft, selected)),
-    ask = first((draft) => askOf(request, draft, selected)), display = first((draft) => displayOf(request, draft, selected));
+    ask = first((draft) => askOf(request, draft, selected));
+  const shown = given.flatMap((draft) => displayOf(request, draft, selected) ?? []);
+  const display = shown.length ? Object.assign({}, ...shown) as Display : undefined;
   return { ...proposal && { proposal }, ...handoff && { handoff }, ...ask && { ask }, ...display && { display } };
 }
 

@@ -272,26 +272,37 @@ Deno.test("a command with after is offered only once that read tool ran, and a c
   assert.equal("draft" in reply ? reply.draft?.command : undefined, "propose_tasks");
 });
 
-Deno.test("a show command sits beside the reply's one proposal: one of each, each refused a second time (D64)", async () => {
+Deno.test("shows sit beside the reply's one proposal: each show command once, refused a second time (D64, D90)", async () => {
   const show: Command = { name: "offer_choices", shows: true, description: "Offer answers.", progress: "Offering choices", prompt: "",
     args: { options: { description: "Answers.", list: { max: 5 } } } };
+  const chart: Command = { name: "show_chart", shows: true, description: "Draw a chart.", progress: "Drawing a chart", prompt: "",
+    args: { title: { description: "Its title." } } };
   const both: Snapshot = { ...snapshot, commands: [...commands, show] };
   assert.equal(parseSnapshot(JSON.stringify(both))?.commands.at(-1)?.shows, true);
   assert.equal(parseSnapshot(JSON.stringify({ ...snapshot, commands: [{ ...show, shows: "yes" }] })), null);
-  const offered: string[][] = [];
-  const said: string[] = [];
-  const replies = [tools(call("propose_tasks", { tasks: ["A"], place: "Finance" }, "a"), call("offer_choices", { options: ["Today", "Tomorrow"] }, "b")),
-    tools(call("offer_choices", { options: ["Later", "Never"] }, "c")), answer("Which day?")];
-  const reply = await runAgent(both, (messages, toolList) => {
-    offered.push((toolList ?? []).map((tool) => (tool as { function: { name: string } }).function.name));
-    for (const message of messages) if (message.role === "tool" && !said.includes(message.content)) said.push(message.content);
-    return Promise.resolve(replies.shift()!);
-  }, () => {});
-  assert.deepEqual(offered[1], ["read_notes", "list_tasks"], "neither is offered once the reply has one of each");
-  assert.match(said[1], /^Shown with your reply/);
-  assert.equal(said[2], "You already showed something in this reply.");
-  assert.ok("text" in reply);
-  assert.deepEqual([reply.draft?.command, reply.shown], ["propose_tasks", { command: "offer_choices", args: { options: ["Today", "Tomorrow"] } }]);
+  const run = async (snap: Snapshot, replies: Completion[]) => {
+    const offered: string[][] = [];
+    const said: string[] = [];
+    const reply = await runAgent(snap, (messages, toolList) => {
+      offered.push((toolList ?? []).map((tool) => (tool as { function: { name: string } }).function.name));
+      for (const message of messages) if (message.role === "tool" && !said.includes(message.content)) said.push(message.content);
+      return Promise.resolve(replies.shift()!);
+    }, () => {});
+    assert.ok("text" in reply);
+    return { offered, said, reply };
+  };
+  const one = await run(both, [tools(call("propose_tasks", { tasks: ["A"], place: "Finance" }, "a"), call("offer_choices", { options: ["Today", "Tomorrow"] }, "b")),
+    tools(call("offer_choices", { options: ["Later", "Never"] }, "c")), answer("Which day?")]);
+  assert.deepEqual(one.offered[1], ["read_notes", "list_tasks"], "neither is offered once the reply has one of each");
+  assert.match(one.said[1], /^Shown with your reply/);
+  assert.equal(one.said[2], "You already showed that in this reply.");
+  assert.deepEqual([one.reply.draft?.command, one.reply.shown], ["propose_tasks", { command: "offer_choices", args: { options: ["Today", "Tomorrow"] } }],
+    "one show goes as itself, as browsers from before D90 read it");
+  const two = await run({ ...both, commands: [...both.commands, chart] }, [tools(call("show_chart", { title: "Prices" }, "a")),
+    tools(call("offer_choices", { options: ["Compare", "Wait"] }, "b")), answer("The T14.")]);
+  assert.ok(two.offered[1].includes("offer_choices") && !two.offered[1].includes("show_chart"), "another show stays offered, the same one doesn't");
+  assert.deepEqual(two.reply.shown, [{ command: "show_chart", args: { title: "Prices" } }, { command: "offer_choices", args: { options: ["Compare", "Wait"] } }],
+    "several go as a list, in the order shown");
 });
 
 /** The answer of a reply that never pauses for files. */

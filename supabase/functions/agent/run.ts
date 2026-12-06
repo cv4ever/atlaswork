@@ -95,7 +95,7 @@ function propose(command: Command, args: Record<string, unknown>, state: State):
   }
   if (!Object.keys(draft).length) return `Nothing to propose. ${notes.join(" ")}`.trim();
   const made = { command: command.name, args: draft };
-  if (command.shows) state.shown = made;
+  if (command.shows) state.shown = [...state.shown ?? [], made];
   else state.draft = made;
   const summary = Object.entries(draft).map(([name, value]) => `${name}: ${Array.isArray(value) ? value.map(shown).join("; ") : value}`).join("; ");
   // Naming what was left out keeps the reply from claiming more than the proposal holds (seen 2026-11-05).
@@ -107,10 +107,15 @@ function propose(command: Command, args: Record<string, unknown>, state: State):
 }
 
 /**
- * What one reply's tools collected: its one proposal, its one show (D64), what it remembered (D49) and where it offered
- * to remember things are on a computer (D80).
+ * What one reply's tools collected: its one proposal, its shows (D64; since D90 up to `maxShows`, one per command, so a
+ * chart and the answers to tap come together), what it remembered (D49) and where it offered to remember things are on
+ * a computer (D80).
  */
-type State = { draft?: Draft; shown?: Draft; remembered?: Remembering[]; learned?: Learning[] };
+type State = { draft?: Draft; shown?: Draft[]; remembered?: Remembering[]; learned?: Learning[] };
+/** The most shows one reply holds (D90): a visual or two and the answers to tap. */
+const maxShows = 3;
+/** Whether this reply may still show `name`: each show command once, up to `maxShows`. */
+const mayShow = (state: State, name: string) => (state.shown?.length ?? 0) < maxShows && !state.shown?.some((made) => made.command === name);
 
 /** Text as quotes are compared: case, spacing, quote marks and punctuation don't count. */
 const flat = (text: string) => key(text).replace(/[\s"“”'‘’`.,!?;:()]+/gu, " ").trim();
@@ -219,7 +224,7 @@ export function runTool(snapshot: Snapshot, call: ToolCall, state: State): strin
     const open = snapshot.tasks.filter((task) => !dueBy || (task.due && task.due <= dueBy)).slice(0, 50);
     return open.length ? open.map((task) => `- ${task.title} (${task.place}${task.due ? `, due ${task.due}` : ""})`).join("\n") : "No open tasks match.";
   }
-  if (command!.shows ? state.shown : state.draft) return command!.shows ? "You already showed something in this reply." : "You already made a proposal in this reply. Let the person decide on it first.";
+  if (command!.shows ? !mayShow(state, name) : state.draft) return command!.shows ? "You already showed that in this reply." : "You already made a proposal in this reply. Let the person decide on it first.";
   return propose(command!, args, state);
 }
 
@@ -243,7 +248,7 @@ type Spent = { neurons: number; calls: number; usage: { input: number; output: n
  * are the scams code found in what the reply read or wrote (D79), whose fixed words the chat shows above it.
  */
 export type AgentOutcome = Spent & { used?: ToolUse[] }
-  & ({ text: string; draft?: Draft; shown?: Draft; memories?: Remembering[]; learned?: Learning[]; limited?: true; warnings?: WarningKind[] } | { pending: ToolCall[]; turns: Turn[] });
+  & ({ text: string; draft?: Draft; shown?: Draft | Draft[]; memories?: Remembering[]; learned?: Learning[]; limited?: true; warnings?: WarningKind[] } | { pending: ToolCall[]; turns: Turn[] });
 
 /**
  * How far one reply may go: tool rounds, lookups, and when (ms since the epoch) it stops offering tools. `yieldAt` is
@@ -340,7 +345,7 @@ export async function runAgent(snapshot: Snapshot, model: Model, onProgress: (st
   const shows = new Set(snapshot.commands.filter((command) => command.shows).map((command) => command.name));
   for (;;) {
     // A long job's run yields once it worked and before anything is drafted, so no draft or memory spans runs (D76).
-    if (budget.yieldAt !== undefined && calls > 0 && Date.now() >= budget.yieldAt && !state.draft && !state.shown && !state.remembered?.length)
+    if (budget.yieldAt !== undefined && calls > 0 && Date.now() >= budget.yieldAt && !state.draft && !state.shown?.length && !state.remembered?.length)
       return { pending: [], turns: messages.slice(resumed) as Turn[], ...sources(), neurons, calls, usage };
     // Past `yieldAt` with a draft, the run finishes rather than hand it on; only a spent budget is `limited`.
     const spent = rounds >= budget.rounds || budget.deadline !== undefined && Date.now() >= budget.deadline;
@@ -349,7 +354,7 @@ export async function runAgent(snapshot: Snapshot, model: Model, onProgress: (st
       : name === "remember" ? !fileReads && (state.remembered?.length ?? 0) < limits.remembers
       : name === "remember_where" ? called.has("search_computer") && (state.learned?.length ?? 0) < limits.remembers
       : inBrowser(snapshot, name) ? fileReads < limits.fileReads && !state.draft
-      : reads(snapshot, name) ? lookups < budget.lookups : shows.has(name) ? !state.shown : !state.draft) : [];
+      : reads(snapshot, name) ? lookups < budget.lookups : shows.has(name) ? mayShow(state, name) : !state.draft) : [];
     const completion = await model(messages, offered.length ? offered : undefined);
     calls++;
     neurons += completion.neurons;
@@ -363,7 +368,9 @@ export async function runAgent(snapshot: Snapshot, model: Model, onProgress: (st
       continue;
     }
     if (!completion.toolCalls.length || !offered.length)
-      return { text: completion.text.trim(), draft: state.draft, ...state.shown && { shown: state.shown }, ...state.remembered?.length ? { memories: state.remembered } : {},
+      // One show goes as itself, as before D90, so a browser from before then still draws it; several go as a list.
+      return { text: completion.text.trim(), draft: state.draft, ...state.shown?.length ? { shown: state.shown.length === 1 ? state.shown[0] : state.shown } : {},
+        ...state.remembered?.length ? { memories: state.remembered } : {},
         ...state.learned?.length ? { learned: state.learned } : {},
         ...spent && { limited: true as const }, ...sources(), ...warnings(completion.text), neurons, calls, usage };
     rounds++;

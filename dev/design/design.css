@@ -133,6 +133,8 @@ code { font-size: var(--text-xs); color: var(--accent-ink); }
 .ds-frame > .overview-page { overflow: hidden; border-radius: inherit; }
 .ds-chat { display: flex; height: 620px; max-width: 420px; }
 .ds-chat > * { flex: 1; min-width: 0; }
+.ds-visuals { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 360px)); gap: 24px; align-items: start; }
+.ds-visuals > .message-shown { margin: 0; }
 .ds-states :is(.toast, .storage-error) { position: static; transform: none; animation: none; }
 .ds-states .empty-state { min-height: 0; padding: 12px 0; }
 @media (max-width: 760px) {

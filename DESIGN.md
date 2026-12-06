@@ -300,6 +300,9 @@ Earthy and low-chroma, with saturation reserved for domain hues, an agent waitin
   A widget's colour fills its heading band at 12% and its marks in full; its words take the colour mixed 52% into ink (AA on the panel and the band), and a figure 40px and up 72%.
   On a domain page whose hue is a kind's own, the kind steps aside to its `-alt` (countdown sky, tracker iris, habit moss), so it never reads as the page's goal or checklist.
   A tracker's missed days are `--tracker-miss`: clay at half strength on paper, 80% on the dark panel, where half reads as mud.
+- **Reply visuals** (agents-design D90): a computer's live card wears `kind-tracker`'s band and a chart `kind-countdown-alt`'s (sky), whose line and points it also draws.
+  A value's level comes from the data's own limit: sage fine, ochre tight, clay past it, the words mixed into ink as a widget's are; the agent never picks a colour.
+  A limit ticks each bar in ink and is named once under them, crosses a line chart as a dashed `line-field` rule, and a meter's mark is an ink rule; a table's pick is a forest tint with a tick.
 - **Model makers** (`vendor-*`): the marks of the companies whose models answer (Claude, Gemini, DeepSeek, Mistral, Llama; OpenAI's mark takes the ink), in each maker's own colour deepened to 3:1 on the panel and lifted in the dark theme (agents-design D82).
   Only on the mark itself, never on words or fills.
 

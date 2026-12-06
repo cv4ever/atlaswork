@@ -244,8 +244,8 @@ test("an agent proposes a page only with Arrange pages on, and Undo refuses once
   assert.ok(specsOf({ agent: atlas, data }).some((spec) => spec.name === "arrange_page"), "Atlas can always arrange pages, whatever is stored");
   const bench = { ...agent, id: "bench", tools: { "arrange-pages": true } };
   assert.deepEqual(specsOf({ agent: bench, data: { ...data, agents: [...data.agents, bench] } }).map((spec) => spec.name),
-    ["complete_tasks", "reschedule_tasks", "plan_day", "review_changes", "propose_my_setup", "ask_agent", "offer_choices"],
-    "an agent without places is offered nothing that needs one, though it may still change how it works (D69), ask another agent or offer answers to tap");
+    ["complete_tasks", "reschedule_tasks", "plan_day", "review_changes", "propose_my_setup", "ask_agent", "offer_choices", "show_computers", "show_chart"],
+    "an agent without places is offered nothing that needs one, though it may still change how it works (D69), ask another agent, offer answers to tap or show numbers");
   const arranger = { ...agent, tools: { "arrange-pages": true } };
   const request = { agent: arranger, data };
   assert.match(specsOf(request).find((spec) => spec.name === "arrange_page")!.lookup!.result, new RegExp(`${mine} \\(goal: The ordinary, good stuff\\.\\): projects \\(projects, pace, full\\); tasks`));
@@ -387,6 +387,39 @@ test("an agent offers answers to tap and shows live widgets and tasks from its o
   assert.deepEqual(historyOf({ agent, data, history }).map((turn) => turn.text), [
     `Here's your sleep.\n[In this reply you showed Sleep (tracker, ${mine}); showed tasks: Pay rent.]`,
     "Which day?\n[In this reply you offered answers: Saturday / Sunday; the person tapped “Sunday”.]"]);
+});
+
+test("a reply shows the computers' live card and a chart of numbers from elsewhere, with answers to tap beside them (D90)", () => {
+  const { data, agent } = workspace();
+  const request = { agent, data };
+  assert.ok(specsOf(request).some((spec) => spec.name === "show_computers" && spec.after === "computer_status"), "after the status is read");
+  assert.ok(!specsOf({ ...request, routine: { kind: "report" } }).some((spec) => spec.name === "show_chart" || spec.name === "show_computers"),
+    "routines' reports keep to widgets for now");
+  assert.deepEqual(displayOf(request, { command: "show_computers", args: { computers: [" THANOS ", "thanos", "Laptop"] } }), { computers: ["THANOS", "Laptop"] });
+  const chart = (args: Record<string, unknown>) => displayOf(request, { command: "show_chart", args })?.chart;
+  assert.deepEqual(chart({ kind: "bars", title: "Price today", unit: "€", limit: "€1,200", limit_label: "your budget", best: "thinkpad t14", items: [
+    { label: "ThinkPad T14", value: "1,149", note: "32 GB" }, { label: "XPS 14", value: "€1499" }, { label: "No price", value: "soon" }] }),
+  { kind: "bars", title: "Price today", unit: "€", best: "ThinkPad T14", limit: { value: 1200, label: "your budget", bad: "above" },
+    items: [{ label: "ThinkPad T14", value: 1149, note: "32 GB" }, { label: "XPS 14", value: 1499 }] },
+  "numbers read as the model wrote them, an item without one dropped, the pick matched whatever its case");
+  assert.deepEqual(chart({ kind: "line", title: "Weight", limit: "78", bad: "below", items: [{ label: "Jan", value: "84,2" }, { label: "Dec", value: "79.4" }] })?.items,
+    [{ label: "Jan", value: 84.2 }, { label: "Dec", value: 79.4 }], "a lone decimal comma is a decimal");
+  assert.deepEqual(chart({ kind: "meter", title: "December", total: "2500", mark: "484", mark_label: "day 6", items: [{ label: "Spent", value: "1840" }, { label: "More", value: "1" }] }),
+    { kind: "meter", title: "December", total: 2500, mark: { value: 484, label: "day 6" }, items: [{ label: "Spent", value: 1840 }] }, "a meter holds one value");
+  assert.equal(chart({ kind: "meter", title: "December", items: [{ label: "Spent", value: "1840" }] }), undefined, "a meter needs its total");
+  assert.equal(chart({ kind: "bars", title: "One", items: [{ label: "A", value: "1" }] }), undefined, "one bar compares nothing");
+  assert.equal(chart({ kind: "pie", title: "Pie", items: [{ label: "A", value: "1" }, { label: "B", value: "2" }] }), undefined, "only the kinds there are");
+  assert.deepEqual(chart({ kind: "table", title: "Plans", columns: ["Plan", "Data", "Month"], best: "Plus", limit: "10",
+    items: [{ label: "Lite", cells: "10 GB | €12" }, { label: "Plus", cells: "30 GB | €14" }] }),
+  { kind: "table", title: "Plans", columns: ["Plan", "Data", "Month"], best: "Plus",
+    items: [{ label: "Lite", cells: ["10 GB", "€12"] }, { label: "Plus", cells: ["30 GB", "€14"] }] }, "a table's rows split into cells, and it draws no limit");
+  // Since D90 several shows come as a list; they merge into the message's one display.
+  const drafts = draftsOf({ ...request, request: "Which laptop?" }, [undefined, [
+    { command: "show_chart", args: { kind: "bars", title: "Price", items: [{ label: "A", value: "1" }, { label: "B", value: "2" }] } },
+    { command: "offer_choices", args: { options: ["Compare specs", "Watch the price"] } }]]);
+  assert.deepEqual([drafts.display?.chart?.title, drafts.display?.choices], ["Price", ["Compare specs", "Watch the price"]]);
+  const history: ChatMessage[] = [{ id: "a", role: "agent", agentId: agent.id, text: "The T14.", display: { computers: ["THANOS"], chart: drafts.display!.chart } }];
+  assert.equal(historyOf({ agent, data, history })[0].text, "The T14.\n[In this reply you showed the computers card for THANOS; showed a bars chart, “Price”: A 1; B 2.]");
 });
 
 test("history keeps the latest 12 messages within about 6,000 characters and names other agents", () => {

@@ -15,7 +15,7 @@ import { propose_tasks, sort_capture, complete_tasks, reschedule_tasks, plan_day
 import { propose_project, arrange_page, review_changes } from "./commands/projects.ts";
 import { propose_agent, propose_my_setup, ask_agent } from "./commands/agents.ts";
 import { draft_email, add_to_calendar, search_web } from "./commands/links.ts";
-import { offer_choices, show_widgets, ask_calendar_access } from "./commands/show.ts";
+import { offer_choices, show_widgets, show_computers, show_chart, ask_calendar_access } from "./commands/show.ts";
 import { fill_project, fill_domain } from "./commands/fill.ts";
 import { tidy_files } from "./commands/files.ts";
 import { run_command } from "./commands/run.ts";
@@ -24,7 +24,8 @@ import type { Source, Request } from "./commands/request.ts";
 
 const commands: Record<string, CommandDef> = {
   propose_tasks, propose_project, sort_capture, complete_tasks, reschedule_tasks, plan_day, move_tasks, arrange_page, review_changes,
-  propose_agent, propose_my_setup, draft_email, add_to_calendar, search_web, ask_agent, offer_choices, show_widgets, ask_calendar_access,
+  propose_agent, propose_my_setup, draft_email, add_to_calendar, search_web, ask_agent, offer_choices, show_widgets, show_computers, show_chart,
+  ask_calendar_access,
   fill_project, fill_domain, tidy_files, run_command,
 };
 

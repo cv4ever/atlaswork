@@ -75,7 +75,8 @@ set local role anon;
 set local request.jwt.claims = '{"role":"anon"}';
 
 -- Its status (D88, migration 20261205230000_computer_status.sql): the poll records a report with when it came, and one
--- that isn't an object is left out; the account neither reads nor writes it, only the functions do.
+-- that isn't an object is left out; since D90 (20261206120000_computer_status_card.sql) the account reads its own
+-- computers' reports for their live card, and only the poll writes them.
 select is((select public.computer_poll(token, '0.8.0', '{"memory":{"total":16,"free":8},"drives":[],"cores":8,"uptime":60}') -> 'busy' from pc where owner = 'b'),
   'false'::jsonb, 'a poll may carry the computer''s status');
 select lives_ok($$ select public.computer_poll(token, '0.8.0', '[1]') from pc where owner = 'b' $$, 'as may one whose status isn''t one');
@@ -84,8 +85,8 @@ select is((select stats ->> 'cores' from public.computers where id = (select id 
 select isnt((select stats_at from public.computers where id = (select id from pc where owner = 'b')), null, 'with when it came');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000502","role":"authenticated"}';
-select throws_ok($$ select stats from public.computers $$, '42501', null, 'the account doesn''t read it');
-select throws_ok($$ update public.computers set stats = '{}' $$, '42501', null, 'nor write it');
+select is((select stats ->> 'cores' from public.computers where id = (select id from pc where owner = 'b')), '8', 'the account reads its own computer''s report');
+select throws_ok($$ update public.computers set stats = '{}' $$, '42501', null, 'but can''t write it');
 set local role anon;
 set local request.jwt.claims = '{"role":"anon"}';
 

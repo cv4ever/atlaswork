@@ -33,6 +33,14 @@ Deno.test("every agent sees every computer, whatever its switches, and may read 
   assert.equal(withRoster(plain, [], now).computers, undefined);
 });
 
+Deno.test("the computers' card is offered only while there's a computer, once its status was read (D90)", () => {
+  const card = { name: "show_computers", shows: true, after: "computer_status", description: "Show the computers.", progress: "Bringing your computers here", prompt: "",
+    args: { computers: { description: "Names.", list: { max: 20 } } } };
+  const asked: Snapshot = { ...plain, commands: [card] };
+  assert.deepEqual(withRoster(asked, rows, now).commands.map((command) => command.name), ["show_computers"]);
+  assert.deepEqual(withRoster(asked, [], now).commands, [], "with no computer there's nothing to show");
+});
+
 Deno.test("the status reads in plain figures, for every computer or the one named, and says what's missing (D88)", () => {
   const listed = withRoster(plain, rows, now);
   const all = runTool(listed, call({ computer: null }), {});

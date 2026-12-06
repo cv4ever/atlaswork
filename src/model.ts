@@ -354,9 +354,20 @@ export type Ask = { id: string; to: string; question: string; then?: string; sta
  * `about` says per answer what it gets you and when it's wrong (drawn as cards) or the day it means (drawn as calendar
  * leaves), and `recommended` is the answer the agent would pick (D89).
  * `calendar` is the Google Calendar rung the agent asked you for (D83), which the card under the reply grants.
+ * `computers` names the account's computers whose live card the reply shows (D90), drawn from their own reports; `chart`
+ * is numbers the agent found elsewhere (the web, a file, a sum), which the app draws as bars, a meter, a line or a table.
  */
 export type Display = { choices?: string[]; about?: Record<string, ChoiceAbout>; recommended?: string; picked?: string;
-  blocks?: { place: string; id: string }[]; taskIds?: string[]; calendar?: CalendarLevel };
+  blocks?: { place: string; id: string }[]; taskIds?: string[]; calendar?: CalendarLevel; computers?: string[]; chart?: Chart };
+/**
+ * A chart a reply shows (agents-design D90). `items` are its bars, its points in order, the meter's one value, or a
+ * table's rows (`cells` after the label, under `columns`). `limit` is a line from the data or the person's words (a
+ * budget, a goal), `bad` the side of it that colours a value clay; a meter fills toward `total` and `mark` is where it
+ * should be by now. `best` names the item the agent recommends. The agent gives numbers and words, never colours.
+ */
+export type Chart = { kind: "bars" | "meter" | "line" | "table"; title: string; unit?: string; source?: string;
+  items: { label: string; value?: number; note?: string; cells?: string[] }[]; columns?: string[];
+  limit?: { value: number; label?: string; bad: "above" | "below" }; total?: number; mark?: { value: number; label?: string }; best?: string };
 /** One offered answer's details (D89): what it gets you, when it's the wrong pick, and the day it means (YYYY-MM-DD). */
 export type ChoiceAbout = { why?: string; wrongIf?: string; day?: string };
 export type ChatMessage = {

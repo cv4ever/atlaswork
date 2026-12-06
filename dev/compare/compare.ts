@@ -260,7 +260,7 @@ type Score = { pass: number; runs: number };
  * One run of one case, for `--json`: whether it passed, why not, what the agent said, proposed and showed (D64), and
  * the model calls and input tokens it took, `cached` of them read from the provider's prefix cache.
  */
-export type CaseResult = { case: number; key: string; model: string; pass: boolean; misses: string[]; text: string; draft?: Draft; shown?: Draft; ms: number; calls?: number; input?: number; cached?: number; output?: number };
+export type CaseResult = { case: number; key: string; model: string; pass: boolean; misses: string[]; text: string; draft?: Draft; shown?: Draft | Draft[]; ms: number; calls?: number; input?: number; cached?: number; output?: number };
 const baselineDir = join(dirname(fileURLToPath(import.meta.url)), "baseline");
 /**
  * Prints the cases that started or stopped passing against `name`'s baseline: always passing before and not now, or
@@ -382,8 +382,8 @@ async function main() {
           spent += reply.neurons;
         }
         const change = reply.draft?.command === "arrange_page" ? proposalOf({ agent, data: world }, reply.draft)?.changes?.[0] : undefined;
-        // A show (D64) comes back beside the proposal; a case expecting one is judged on it.
-        const judged = reply.shown && reply.shown.command === item.expect.command ? reply.shown : reply.draft;
+        // A show (D64) comes back beside the proposal, several as a list (D90); a case expecting one is judged on it.
+        const judged = [reply.shown ?? []].flat().find((shown) => shown.command === item.expect.command) ?? reply.draft;
         const misses = judge(item.expect, reply.text, judged, change?.kind === "page" ? change.to : [], "memories" in reply ? reply.memories : []);
         row.ms.push(Date.now() - started);
         row.calls.push(calls);

@@ -1,0 +1,78 @@
+/* What a reply draws from numbers (agents-design D90, src/chat/ReplyVisuals.tsx): the computers' live cards and a chart
+   of bars, a meter, a line or a table, each a card with its kind's band. A value's level colours it from the data's own
+   limits: sage fine, ochre tight, clay past the limit; the words take the colour mixed into ink, so they stay AA. */
+.visual-card { margin: 0; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--panel); overflow: hidden; }
+.visual-card[data-kind="computer"] { --visual-kind: var(--kind-tracker); }
+.visual-card[data-kind="chart"] { --visual-kind: var(--kind-countdown-alt); }
+.visual-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: color-mix(in oklab, var(--visual-kind) 12%, var(--panel));
+  font-size: var(--text-sm); color: var(--ink); }
+.visual-head > svg { flex: none; color: color-mix(in oklab, var(--visual-kind) 70%, var(--ink)); }
+.visual-head b { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.visual-aside { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: var(--text-xs); color: var(--muted); }
+.visual-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); }
+.visual-dot[data-on] { background: var(--sage); }
+.visual-body { display: grid; gap: 8px; padding: 12px 14px; }
+.visual-foot, .visual-note { margin: 0; padding: 0 14px 10px; font-size: var(--text-xs); color: var(--muted); }
+.message-shown > .visual-note { padding: 0; }
+
+:is(.visual-row, .visual-stack, .visual-meter)[data-level] { --visual-tone: var(--sage); --visual-ink: var(--secondary); }
+:is(.visual-row, .visual-stack, .visual-meter)[data-level="tight"] { --visual-tone: var(--ochre); --visual-ink: color-mix(in oklab, var(--ochre) 52%, var(--ink)); }
+:is(.visual-row, .visual-stack, .visual-meter)[data-level="low"] { --visual-tone: var(--clay); --visual-ink: var(--clay-ink); }
+
+/* A row: what it is, a bar, its value; the exact figures are its tooltip. */
+.visual-row { display: grid; grid-template-columns: minmax(52px, auto) 1fr auto; align-items: center; gap: 10px; font-size: var(--text-sm); }
+.visual-key { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--secondary); white-space: nowrap; }
+.visual-key > svg { flex: none; color: var(--muted); }
+.visual-key small { margin-left: 6px; font-size: var(--text-2xs); color: var(--muted); }
+.visual-value { text-align: right; font-weight: 500; color: var(--visual-ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.visual-bar { position: relative; display: block; height: 8px; border-radius: var(--radius-pill); background: var(--recessed); overflow: hidden; }
+.visual-bar > span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--visual-tone); transition: width var(--motion-settle) var(--ease-settle); }
+.visual-stack[data-best] .visual-key { color: var(--ink); font-weight: 600; }
+.visual-stack[data-best] .visual-key > svg { color: var(--accent-ink); }
+
+/* Bars: each item's name and value over its own full-width bar, scaled to the largest value or the limit, which ticks
+   every bar at its place and is named once under them. */
+.visual-bars { display: grid; gap: 10px; }
+.visual-stack { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 4px 10px; font-size: var(--text-sm); }
+.visual-stack .visual-key { overflow: hidden; text-overflow: ellipsis; }
+.visual-stack .visual-bar { grid-column: 1 / -1; height: 12px; border-radius: var(--radius-xs); }
+.visual-tick { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid var(--ink); opacity: 0.55; }
+.visual-legend { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--text-2xs); color: var(--muted); }
+.visual-legend .visual-tick { position: static; height: 12px; }
+
+/* A meter: the big figure of its total, the fill, and a mark where it should be by now. */
+.visual-figure { display: flex; align-items: baseline; gap: 6px; margin: 0; font-size: var(--text-xs); color: var(--muted); }
+.visual-figure b { font: 600 var(--text-2xl)/1.1 var(--font-title); color: var(--visual-ink); }
+.visual-figure span { margin-left: auto; }
+.visual-track { position: relative; padding-bottom: 18px; }
+.visual-track .visual-bar { height: 14px; }
+.visual-mark { position: absolute; top: -4px; height: 22px; border-left: 2px solid var(--ink); }
+.visual-mark span { position: absolute; top: 22px; left: -2px; font-size: var(--text-2xs); color: var(--muted); white-space: nowrap; }
+
+/* A line: the trend, a dashed limit, the last point filled; points past the limit turn clay. */
+.visual-line { display: block; width: 100%; height: auto; overflow: visible; }
+.visual-line text { font: 400 var(--text-2xs) var(--font-body); fill: var(--muted); }
+.visual-grid { stroke: var(--line); stroke-width: 1; }
+.visual-goal { stroke: var(--line-field); stroke-width: 1; stroke-dasharray: 4 4; }
+.visual-path { fill: none; stroke: var(--visual-kind); stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
+.visual-area { fill: color-mix(in oklab, var(--visual-kind) 12%, transparent); }
+.visual-point { fill: var(--panel); stroke: var(--visual-kind); stroke-width: 2; pointer-events: none; }
+.visual-point[data-last] { fill: var(--visual-kind); }
+.visual-point[data-level="low"] { stroke: var(--clay); }
+.visual-hit { fill: transparent; }
+
+/* A table: compact, scrolling sideways rather than squeezing; the recommended row tinted and ticked. */
+.visual-table { max-width: 100%; overflow-x: auto; }
+.visual-table table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); line-height: 1.4; font-variant-numeric: tabular-nums; }
+.visual-table :is(th, td) { padding: 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.visual-table :is(th, td):first-child { padding-left: 0; text-align: left; }
+.visual-table th { font-size: var(--text-xs); font-weight: 600; color: var(--muted); }
+.visual-table tr:last-child td { border-bottom: 0; }
+.visual-table tr[data-best] td { background: color-mix(in oklab, var(--accent) 9%, var(--panel)); font-weight: 500; }
+.visual-table tr[data-best] td:first-child { padding-left: 8px; border-radius: var(--radius-small) 0 0 var(--radius-small); font-weight: 600; }
+.visual-table tr[data-best] td:last-child { border-radius: 0 var(--radius-small) var(--radius-small) 0; }
+.visual-table td > svg { margin-right: 4px; vertical-align: -1px; color: var(--accent-ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .visual-bar > span { transition: none; }
+}
