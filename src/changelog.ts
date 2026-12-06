@@ -7,7 +7,7 @@ export type Release = { day: string; title: string; changes: string[] };
 export const changelog: Release[] = [
   {
     day: "2026-12-06",
-    title: "Answers you can see at a glance",
+    title: "Answers you can see at a glance, and domains that show what's growing",
     changes: [
       "Ask an agent about your computers and it shows a card for each one: memory and every drive as a bar, ochre when it runs tight and clay when it's nearly full. The card stays current while it's on screen.",
       "When an answer rests on numbers from the web or a file, the agent draws them as bars, a meter, a line or a table, marks your budget or goal, and says in a sentence what they mean.",
@@ -15,6 +15,9 @@ export const changelog: Release[] = [
       "How-to answers come as numbered steps, with the choice drawn where it depends on an answer; dates that aren't tasks yet come as a timeline.",
       "When an agent plans your day, its card draws the day: the hours with what it suggests, dashed until you apply it, beside what's already there.",
       "Next steps to tap now come under the chart they're about.",
+      "A domain's Overview opens with its projects as cards, each with how it's going and its next step to tick, and a New project card. Beside them its agent suggests what to start next, or asks for another idea. Tasks and Resources live in their own tabs.",
+      "Finished projects stand in bloom on a shelf under the cards, each in its own colour.",
+      "The Domains page shows each domain as a seed packet: its projects as a row of plants, its most pressing task to tick, and its agent's face to chat. The bar at the top shows how many tasks you ticked in each domain this week.",
     ],
   },
   {
