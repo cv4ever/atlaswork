@@ -14,7 +14,7 @@ export { resave } from "./workspace/change.ts";
 export type { Changes, Change, RoutineClaim, WorkspaceStore, Target } from "./workspace/change.ts";
 export { layoutOf, cleanBlocks } from "./workspace/clean.ts";
 export { normalize } from "./workspace/load.ts";
-export { createDomain, keeperFor, agentFrom, weeklyImprovement, editDomain } from "./workspace/domains.ts";
+export { createDomain, keeperFor, agentFrom, weeklyImprovement, editDomain, orderDomains } from "./workspace/domains.ts";
 export type { DomainDraft, KeeperOptions } from "./workspace/domains.ts";
 export { createProject, editProject, withFinish } from "./workspace/projects.ts";
 export type { ProjectDraft } from "./workspace/projects.ts";

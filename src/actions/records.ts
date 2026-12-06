@@ -212,6 +212,8 @@ export class RecordActions extends ChatActions {
   assignDomain = (domain: string, agent: Agent) => {
     if (this.apply((d) => workspace.editDomain(d, domain, { agentId: agent.id }))) this.toast(`${agent.name} now looks after ${domain}.`);
   };
+  /** Puts the live domains in this order (dragged on the Domains page); the default domain stays first. */
+  orderDomains = (names: string[]) => this.apply((d) => workspace.orderDomains(d, names));
 
   newTeam = () => this.ui.set({ teamForm: { team: { id: crypto.randomUUID(), name: "", purpose: "", memberIds: [] } } });
   editTeam = (team: Team) => this.ui.set({ teamForm: { original: team, team } });

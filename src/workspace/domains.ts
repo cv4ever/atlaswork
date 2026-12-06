@@ -94,3 +94,15 @@ export function editDomain(data: WorkspaceData, name: string, patch: Partial<Dom
   if (!Object.keys(patch).length) return unchanged(data);
   return saveDomain(data, name, { ...current, ...patch });
 }
+
+/**
+ * Puts the live domains in `names` order, as dragged on the Domains page (Carlos, 2026-12-06); the top bar and every
+ * domain list follow `data.domains`. The default domain stays first, since what has no home lands in it; domains not
+ * named (archived ones) keep their places after the named.
+ */
+export function orderDomains(data: WorkspaceData, names: string[]): Change {
+  const rank = (domain: Domain) => domain.hue === "" ? -1 : names.includes(domain.name) ? names.indexOf(domain.name) : names.length + data.domains.indexOf(domain);
+  const domains = [...data.domains].sort((a, b) => rank(a) - rank(b));
+  if (domains.every((domain, index) => domain === data.domains[index])) return unchanged(data);
+  return { data: { ...data, domains }, changes: { domains } };
+}

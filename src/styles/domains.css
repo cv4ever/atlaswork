@@ -4,7 +4,10 @@
    pointer; phones lay them flat. Over them, this week's balance as one bar of the domains' colours. */
 .domains-week { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .domains-week-bar { display: flex; gap: 2px; width: min(420px, 100%); height: 10px; border-radius: var(--radius-pill); overflow: hidden; background: var(--recessed); }
-.domains-week-bar > span { background: var(--hue, var(--accent)); }
+/* Each part of the balance opens its domain. */
+.domains-week-bar > button { min-width: 6px; background: var(--hue, var(--accent)); transition: opacity var(--motion-quick); }
+.domains-week-bar > button:hover { opacity: 0.75; }
+.domains-week-bar > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .domains-week strong { color: var(--ink); font-weight: 600; }
 .domains-about { position: fixed; inset: auto; top: anchor(bottom); right: anchor(right); margin: 6px 0 0; width: 300px; padding: 12px 14px; }
 .domains-about:popover-open { animation: dialog-in var(--motion-quick) var(--ease-settle); }
@@ -32,6 +35,17 @@
 @media (max-width: 640px), (prefers-reduced-motion: reduce) {
   .domain-card, .domain-card:nth-child(even), .domain-card:nth-child(3n + 2), .domain-card:hover, .domain-card:focus-within { rotate: none; translate: none; }
 }
+/* Moving a packet: it can be picked up anywhere but on the default domain's; the packet under it gets a dashed outline
+   and steps aside toward where the moved one will land. */
+.domain-card[draggable="true"] { cursor: grab; }
+.domain-card[data-drop] { outline: 2px dashed var(--accent); outline-offset: 4px; }
+.domain-card[data-drop="before"] { translate: 10px 0; }
+.domain-card[data-drop="after"] { translate: -10px 0; }
+/* A domain left alone for two weeks with open work wilts: its plants droop and fade, and its keeper asks for one small step. */
+.domain-card[data-quiet] .domain-project-plant .plant { transform-origin: 50% 90%; rotate: 16deg; filter: saturate(0.5); opacity: 0.8; }
+.domain-card[data-quiet] .domain-plants li:nth-child(even) .plant { rotate: -14deg; }
+.domain-quiet { margin: 10px 16px 0; font: italic var(--text-sm)/1.4 var(--font-title); color: var(--secondary); }
+.domain-quiet strong { font: 600 var(--text-xs) var(--font-body); color: var(--hue-ink); margin-right: 4px; }
 /* The packet's band: its colour with a pinked lower edge (paper-coloured half circles along the bottom), the emblem,
    name and line, and the keeper's stamp. */
 .domain-card-heading {
@@ -271,6 +285,21 @@
   transition: rotate var(--motion-settle) var(--ease-settle), color var(--motion-quick); }
 .domain-card-new:hover .domain-card-new-plus { rotate: 90deg; color: var(--accent-ink); }
 .domain-card-new:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+/* Phones: straight packets in one column with only the name, keeper, plants and next step (intention and totals go),
+   and Plant a domain as one slim dashed row, so five domains fit about two screens. */
+@media (max-width: 640px) {
+  .domain-directory { gap: 12px; padding: 12px; }
+  .domain-card-heading { padding: 12px 12px 16px; }
+  .domain-card-heading p, .domain-card-foot { display: none; }
+  .domain-mark { width: 36px; height: 36px; font-size: 18px; }
+  .domain-plants { padding: 10px 12px 2px; }
+  .domain-card .task-list { margin: 8px 12px 12px; }
+  .domain-quiet { margin: 0 12px 12px; }
+  .domain-directory .domain-card-new { min-height: 44px; flex-direction: row; justify-content: flex-start; padding: 0 12px; }
+  .domain-card-new-plus { width: 26px; height: 26px; }
+  .domain-card-new strong { font-size: var(--text-lg); }
+  .domain-card-new small { display: none; }
+}
 .domain-suggestions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 24px 24px; }
 .domain-suggestions > button {
   display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 12px 4px 8px;

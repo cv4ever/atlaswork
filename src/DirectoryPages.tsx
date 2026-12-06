@@ -1,5 +1,6 @@
 // The directory pages: Domains, the selected domain's Projects as garden beds, the Archive, and the Library.
-import type { CSSProperties, ReactNode } from "react";
+import { useState } from "react";
+import type { CSSProperties, DragEvent, KeyboardEvent, ReactNode } from "react";
 import { Archive, ArrowRight, ChevronRight, CircleCheck, CircleHelp, FolderOpen, Link2, MessageCircle, Pencil, Plus, RotateCcw, Search,
   Trash2, UserPlus } from "lucide-react";
 import { Menu } from "@base-ui/react/menu";
@@ -15,7 +16,7 @@ import { addDays } from "./dates.ts";
 import { PageBand } from "./PageBand.tsx";
 import { byPressure, paceOf } from "./pace.ts";
 import Plant from "./Plant.tsx";
-import { byDue } from "./pageGrid/due.ts";
+import { byDue, daysTo } from "./pageGrid/due.ts";
 import { TaskRows } from "./pageGrid/TaskRows.tsx";
 import { datesAhead, inWords, isPerson, peopleOf } from "./people.ts";
 import { PersonFace } from "./PersonFace.tsx";
@@ -24,18 +25,69 @@ import { domainKey, homeKey, placeName, tabKey } from "./place.ts";
 import { kindIcons, ResourceGrid, ResourceThumb } from "./Resources.tsx";
 import { presenceLabel } from "./shell/RosterRow.tsx";
 import * as workspace from "./workspace.ts";
+import type { ShownDomain } from "./view.ts";
 import { Emblem } from "./Emblem.tsx";
+
+/**
+ * Moving domain packets (Carlos, 2026-12-06): drag one onto another, or Alt and an arrow key on a focused one; the top
+ * bar follows. The default domain (no hue) stays first and doesn't move. Gives the props a packet and its open button take.
+ */
+function useDomainOrder(domains: ShownDomain[]) {
+  const { actions } = useApp();
+  const [drop, setDrop] = useState<{ name: string; after: boolean } | null>(null);
+  const order = domains.map((domain) => domain.name);
+  const move = (name: string, to: string, after: boolean) => {
+    const rest = order.filter((item) => item !== name);
+    const at = rest.indexOf(to) + (after ? 1 : 0);
+    actions.orderDomains([...rest.slice(0, at), name, ...rest.slice(at)]);
+  };
+  const after = (event: DragEvent<HTMLElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    return event.clientX > box.left + box.width / 2;
+  };
+  const packet = (domain: ShownDomain) => !domain.hue ? {} : {
+    "data-drop": drop && drop.name === domain.name ? (drop.after ? "after" : "before") : undefined,
+    draggable: true,
+    onDragStart: (event: DragEvent<HTMLElement>) => { event.dataTransfer.setData(domainDrag, domain.name); event.dataTransfer.effectAllowed = "move"; },
+    onDragOver: (event: DragEvent<HTMLElement>) => {
+      if (!event.dataTransfer.types.includes(domainDrag)) return;
+      event.preventDefault();
+      setDrop({ name: domain.name, after: after(event) });
+    },
+    onDragLeave: (event: DragEvent<HTMLElement>) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDrop(null); },
+    onDrop: (event: DragEvent<HTMLElement>) => {
+      const name = event.dataTransfer.getData(domainDrag);
+      setDrop(null);
+      if (name && name !== domain.name) move(name, domain.name, after(event));
+    },
+    onDragEnd: () => setDrop(null),
+  };
+  const opener = (domain: ShownDomain) => !domain.hue ? {} : {
+    "aria-keyshortcuts": "Alt+ArrowLeft Alt+ArrowRight",
+    onKeyDown: (event: KeyboardEvent) => {
+      const by = event.altKey ? ({ ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 } as Record<string, number>)[event.key] : undefined;
+      const at = order.indexOf(domain.name);
+      if (!by || !domains[at + by]?.hue) return;
+      event.preventDefault();
+      move(domain.name, order[at + by], by > 0);
+    },
+  };
+  return { packet, opener };
+}
 
 /**
  * Every domain as a seed packet on a warm ground (Carlos's P3 of 2026-12-06): its colour on a band with a pinked edge,
  * the keeper's face as a stamp, its projects as a row of plants, its most pressing step to tick, and one line of
- * totals. Packets lean a hair and lift under the pointer. Over them, this week's balance: what was ticked in each
- * domain since Monday; the garden explainer waits behind "?".
+ * totals. Packets lean a hair and lift under the pointer; dragging one (or Alt and an arrow key on it) moves it, and
+ * the top bar follows; the default domain stays first. A domain left alone for two weeks wilts, and its keeper asks for
+ * one small step. Over them, this week's balance: what was ticked in each domain since Monday, each part opening its
+ * domain; the garden explainer waits behind "?".
  */
 export function DomainsPage() {
   const portraitSrc = usePortraitSrc();
   const { actions } = useApp();
   const domains = useView((view) => view.domains);
+  const { packet, opener } = useDomainOrder(domains);
   const tasks = useView((view) => view.visible.tasks);
   const today = useView((view) => view.today);
   const first = useView((view) => view.data.domains[0].name);
@@ -57,10 +109,12 @@ export function DomainsPage() {
     <div className="collection-page">
       <PageBand title="Domains"
         line={<span className="domains-week">
-          {ticked > 0 && <span className="domains-week-bar" role="img" aria-label={week.map(({ domain, count }) => `${domain.name} ${count}`).join(", ")}>
+          {ticked > 0 && <span className="domains-week-bar" role="group" aria-label="This week's balance">
             {week.filter((entry) => entry.count).map(({ domain, count }) => (
               <Tip key={domain.name} label={`${domain.name}: ${plural(count, "task")} done this week`}>
-                <span style={{ flexGrow: count, ...domain.hue && { "--hue": domain.hue } } as CSSProperties} /></Tip>
+                <button type="button" aria-label={`${domain.name}: ${plural(count, "task")} done this week. Open ${domain.name}`}
+                  style={{ flexGrow: count, ...domain.hue && { "--hue": domain.hue } } as CSSProperties}
+                  onClick={() => actions.openTab(domainKey(domain.name))} /></Tip>
             ))}</span>}
           <span>{ticked ? <><strong>{ticked} done this week</strong>{week.length > 1 && most !== least && ` · most in ${namesAt(most)}, least in ${namesAt(least)}`}</>
             : "Nothing ticked yet this week"} · {open.length} open{late > 0 && <>, <span data-late>{late} late</span></>}</span>
@@ -92,11 +146,15 @@ export function DomainsPage() {
           // Most pressing first (late or behind, then no next step, then by next due day, finished last); four show.
           const rows = byPressure(domain.projects, own, today);
           const hidden = rows.length - shownProjects;
+          // Quiet: open work, yet no task added, changed or ticked here for two weeks.
+          const touched = own.reduce((last, task) => task.updatedAt && task.updatedAt > last ? task.updatedAt : last, "");
+          const quiet = touched && own.some((task) => !task.done) ? -daysTo(new Date(touched).toLocaleDateString("en-CA"), today) : 0;
           return (
-            <section className="domain-card" key={domain.name} style={domain.hue ? { "--hue": domain.hue } as CSSProperties : undefined}>
+            <section className="domain-card" key={domain.name} style={domain.hue ? { "--hue": domain.hue } as CSSProperties : undefined}
+              data-quiet={quiet >= quietDays || undefined} {...packet(domain)}>
               <div className="domain-card-heading"><span className="domain-mark" aria-hidden="true"><Emblem emoji={domain.emoji} /></span>
                 {/* The heading button stretches over the whole card; inner controls sit above it. */}
-                <button className="domain-card-open" onClick={() => actions.openTab(domainKey(domain.name))}>
+                <button className="domain-card-open" onClick={() => actions.openTab(domainKey(domain.name))} {...opener(domain)}>
                   <h2>{domain.name}</h2>{domain.intention && <p>{domain.intention}</p>}
                 </button>
                 <Tip label={`Edit ${domain.name}`}><button className="icon-button domain-card-tend" aria-label={`Edit ${domain.name}`}
@@ -147,6 +205,7 @@ export function DomainsPage() {
                   <Plus size={16} /><span>Start a first project</span></button></li>}
               </ul>
               {next && <TaskRows tasks={[next]} limit={1} among={own} />}
+              {quiet >= quietDays && <p className="domain-quiet"><strong>{who.name}:</strong> “{domain.name} has been quiet for {quiet} days. One small step?”</p>}
               <footer className="domain-card-foot">
                 {plural(domain.projects.length, "project")} · {own.length ? `${done} of ${plural(own.length, "task")} done` : "No tasks yet"}
                 {lateHere > 0 && <> · <span data-late>{lateHere} late</span></>}
@@ -167,6 +226,10 @@ export function DomainsPage() {
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 /** Project plants a domain card shows before "+N". */
 const shownProjects = 4;
+/** Days without a change before a domain with open work wilts and its keeper nudges. */
+const quietDays = 14;
+/** What a dragged domain packet carries. */
+const domainDrag = "text/atlaswork-domain";
 
 /** The selected domain's projects as garden beds; each plant grows with its share of finished tasks. */
 export function ProjectsPage() {

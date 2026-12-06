@@ -10,7 +10,7 @@ import { domainKey, tabKey } from "./place.ts";
 import { seedWorkspace, withDemoSeed } from "./demo.ts";
 import { newRoutine, routineRequest } from "./routines.ts";
 import {
-  applyProposal, archiveProject, arrangePage, createDomain, createProject, createResource, createResources, createTask, deleteForever, deleteResources, editAgent, editDomain, editProject, editResource, editTask, editTeam, homeArchived, moveResource, normalize, onScreen, placesOf, purgeBlock, resetPage, resourcesIn, saveDraft, setArchived, setResourceLinked, todayRhythm, undoProposal, visible,
+  applyProposal, archiveProject, arrangePage, createDomain, createProject, createResource, createResources, createTask, deleteForever, deleteResources, editAgent, editDomain, editProject, editResource, editTask, editTeam, homeArchived, moveResource, normalize, onScreen, orderDomains, placesOf, purgeBlock, resetPage, resourcesIn, saveDraft, setArchived, setResourceLinked, todayRhythm, undoProposal, visible,
 } from "./workspace.ts";
 import type { WorkspaceStore } from "./workspace.ts";
 
@@ -62,6 +62,16 @@ test("a domain's stored projects block is dropped on load, since its projects op
   const { data, changes } = normalize(stored);
   assert.deepEqual(data.domains[0].widgets, [sleep]);
   assert.ok(changes.domains, "the cleaned domains are saved");
+});
+
+test("dragging domains reorders them, but the default domain stays first and archived ones keep their place after", () => {
+  const named = (name: string, archived = false) => ({ name, emoji: "🌱", hue: "var(--sage)", intention: "", ...archived && { archived } });
+  const data = { ...normalize(null).data, domains: [defaultDomain, named("Health"), named("Old", true), named("Family"), named("Career")] };
+  const names = (next: WorkspaceData) => next.domains.map((domain) => domain.name);
+  const moved = orderDomains(data, ["Career", defaultDomain.name, "Health", "Family"]);
+  assert.deepEqual(names(moved.data), [defaultDomain.name, "Career", "Health", "Family", "Old"]);
+  assert.deepEqual(moved.changes.domains, moved.data.domains, "the new order is saved");
+  assert.equal(orderDomains(moved.data, ["Career", "Health", "Family"]).changes.domains, undefined, "the same order changes nothing");
 });
 
 /** A proposal drawn from a note, as agents made them before live models; older chats still hold some. */
