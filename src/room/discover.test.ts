@@ -22,7 +22,7 @@ test("a team chat welcomes with its members joined by 'and', the lead answering 
   const session = { ...initialSession, view: "chats" as const, chatPick: { thread: "team:home-front", context: "" } };
   const { current, welcome } = discover(data, session, everyday, idle);
   assert.equal(current.id, "team:home-front");
-  assert.equal(welcome, "Hearth and Ledger are here. Hearth answers first; @name to ask someone else.");
+  assert.equal(welcome.line, "Hearth and Ledger are here. Hearth answers first; @name to ask someone else.");
 });
 
 test("a chat picked beside your work holds only in the place it was picked", () => {

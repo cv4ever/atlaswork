@@ -67,12 +67,16 @@ button.agent-status:hover { color: var(--accent-ink); text-decoration: underline
 /* On one row what waits on you keeps its words; the count gives way first. */
 .agent-header[data-compact] .agent-meta { flex: 0 1 auto; min-width: 0; }
 .agent-header[data-compact] .agent-status { flex: none; max-width: 40%; }
-/* The conversation New conversation folded away, named, one step back: a tap reads it on its own. */
-.chat-previous { display: flex; align-items: center; gap: 10px; font-size: var(--text-xs); color: var(--muted); }
-.chat-previous::before, .chat-previous::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-.chat-previous > button { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 80%; min-height: 28px; padding: 0 8px; border-radius: var(--radius-small); color: var(--secondary); }
-.chat-previous > button:hover { background: var(--recessed); color: var(--ink); }
-.chat-previous strong { min-width: 0; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The conversation New conversation folded away, named, one step back (D93): a tab hanging from the header's lower
+   edge over the transcript, so the day is the first divider; a tap reads it on its own. */
+.chat-previous { position: relative; z-index: var(--layer-raised); height: 0; display: flex; justify-content: center; }
+.chat-previous > button { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 80%; height: 28px; padding: 0 12px;
+  border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--radius-base) var(--radius-base); background: var(--sidebar); box-shadow: var(--shadow-raised);
+  font-size: var(--text-xs); color: var(--secondary); transition: translate var(--motion-quick) var(--ease-settle), color var(--motion-quick) var(--ease-settle); }
+.chat-previous > button:hover { translate: 0 2px; color: var(--ink); }
+/* Under the tab the transcript starts lower and fades out further, so words never read through beside it. */
+.chat-previous + .agent-transcript { padding-top: 44px; mask-image: linear-gradient(to bottom, transparent 16px, var(--ink) 44px); }
+.chat-previous strong { min-width: 0; font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-previous small { flex: none; font-size: var(--text-xs); color: var(--muted); }
 .chat-previous small::before { content: "· "; }
 /* This chat's conversations: what came of each under its title, when on the right. */
@@ -183,11 +187,18 @@ button.agent-status:hover { color: var(--accent-ink); text-decoration: underline
   object-fit: cover;
   border-radius: 50%;
 }
-/* A room, or another agent answering in a one-to-one chat, names each voice with its face in the margin; otherwise
-   nobody repeats who is talking. */
-.chat-message.gutter { padding-left: 32px; }
-.chat-message.gutter > .message-speaker { color: var(--ink); font-weight: 600; }
-.chat-message.gutter > .message-speaker img { position: absolute; width: 24px; height: 24px; margin-left: -32px; }
+/* Every reply names its voice with its face in the margin at the start of its run, square as agents are (D93), and
+   its words sit in a bubble tinted with the agent's colour, the corner nearest the face tucked. Cards stay below. */
+.chat-message.gutter { padding-left: 44px; }
+.chat-message.gutter > .message-speaker { margin-bottom: 4px; font-size: var(--text-xs); color: var(--ink); font-weight: 600; }
+.chat-message.gutter > .message-speaker img { position: absolute; left: 0; top: 0; width: 32px; height: 32px; border-radius: var(--radius-md); }
+.chat-message.agent.gutter > p:not(.message-reads), .chat-message.agent.gutter > .message-rich {
+  width: fit-content; max-width: 100%; padding: 8px 14px; border-radius: var(--radius-control); line-height: 1.7;
+  background: color-mix(in oklab, var(--speaker-hue, var(--secondary)) 12%, var(--panel)); }
+.chat-message.agent.gutter > .message-speaker + :is(p, .message-rich) { border-top-left-radius: var(--radius-xs); }
+/* Where an agent's model or Thinking changed (D82): a stamp on the reply's name line. */
+.message-switch { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border: 1px solid var(--line); border-radius: var(--radius-pill);
+  font-size: var(--text-2xs); font-weight: 500; color: var(--muted); white-space: nowrap; }
 /* What an agent did on its own or for another (a check-in, an answer, a follow-up): one quiet line above its words. */
 .message-label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 4px; font-size: var(--text-xs); color: var(--muted); }
 .message-label > span { display: inline-flex; align-items: center; gap: 4px; }
@@ -258,20 +269,25 @@ button.source-chip:hover, button.source-chip[aria-expanded="true"] { border-colo
 }
 .source-reconnect:hover { background: var(--accent-soft); color: var(--accent-ink); }
 .brand-mark { flex: none; }
-.chat-message.user {
-  margin-left: 18px;
-}
-/* Your words hug the right edge at their own width, so a glance down the chat tells the two voices apart; the bubble
-   tucks its corner toward you. */
+/* Your words hug the right edge at their own width beside your picture (round, as people are, D93), so a glance down
+   the chat tells the voices apart; the first bubble of a run tucks its corner toward your face. */
+.chat-message.user { margin-left: 18px; padding-right: 44px; }
 .chat-message.user > p {
   position: relative;
   width: fit-content;
   margin-left: auto;
   background: var(--accent-soft);
   padding: 10px 14px;
-  border-radius: var(--radius-control) var(--radius-control) var(--radius-xs) var(--radius-control);
+  border-radius: var(--radius-control) var(--radius-xs) var(--radius-control) var(--radius-control);
   color: var(--ink);
 }
+.chat-message.user.grouped > p { border-radius: var(--radius-control); }
+.message-you { position: absolute; right: 0; top: 0; display: block; width: 32px; height: 32px; padding: 0; border-radius: 50%; }
+.message-you img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+button.message-you { transition: box-shadow var(--motion-quick) var(--ease-settle); }
+button.message-you:hover { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
+/* No picture chosen yet: the default initial inside a dashed ring, an invitation rather than a face posing as a pick. */
+.message-you[data-unset] { outline: 1.5px dashed var(--line-field); outline-offset: 2px; }
 /* The page's selection tint is this bubble's fill, so a selection here would not show. */
 .chat-message.user > p::selection,
 .chat-message.user > p ::selection {
@@ -279,7 +295,7 @@ button.source-chip:hover, button.source-chip[aria-expanded="true"] { border-colo
   color: var(--on-accent);
 }
 /* A command's output the app handed its agent (D86 slice 2): one quiet line under the card, not a bubble of yours. */
-.chat-message.user.reads { margin-left: 0; }
+.chat-message.user.reads { margin-left: 0; padding-right: 0; }
 .chat-message.user > p.message-reads { display: flex; align-items: center; gap: 6px; width: auto; margin: 0; padding: 0; background: none;
   font-size: var(--text-xs); color: var(--muted); }
 .message-reads code { font-size: var(--text-xs); color: var(--secondary); }
@@ -296,8 +312,8 @@ button.source-chip:hover, button.source-chip[aria-expanded="true"] { border-colo
 .chat-message { position: relative; }
 .message-tools { position: absolute; left: 0; bottom: -24px; display: flex; align-items: center; gap: 6px; height: 22px; font-size: var(--text-xs); color: var(--muted);
   opacity: 0; transition: opacity var(--motion-quick); }
-.chat-message.user > .message-tools { left: auto; right: 0; }
-.chat-message.gutter > .message-tools { left: 32px; }
+.chat-message.user > .message-tools { left: auto; right: 44px; }
+.chat-message.gutter > .message-tools { left: 44px; }
 .chat-message:hover > .message-tools, .message-tools:focus-within, .message-tools:has(.lucide-check) { opacity: 1; }
 .message-copy { display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-xs); color: var(--muted); }
 .message-copy:hover { color: var(--ink); background: var(--recessed); }
@@ -658,12 +674,9 @@ img.vendor-mark { width: 12px; height: 12px; }
 .mention-chips button:has(.mention-model) { position: relative; }
 .mention-model { position: absolute; left: 17px; bottom: 1px; display: grid; place-items: center; width: 12px; height: 12px; border-radius: 50%;
   background: var(--panel); box-shadow: 0 0 0 1px var(--line); }
-/* The model a reply was written on, in its hover tools; and a line where an agent's model or Thinking changed. */
+/* The model a reply was written on, in its hover tools and on the stamp where it changed. */
 .message-model { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .message-model .thinking-glyph { margin-left: 2px; }
-.model-switch { display: flex; align-items: center; gap: 10px; margin: 4px 0 14px; font-size: var(--text-xs); color: var(--muted); }
-.model-switch::before, .model-switch::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-.model-switch > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 /* The tools keep their size in a narrow panel (Send once shrank to 18px beside a long label); only the dictation
    status gives way, cut short with its full words in the tooltip. */
 .composer-tools {

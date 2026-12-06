@@ -1,10 +1,12 @@
-// One message in the transcript: who said it and when, the app's scam warnings (D79, fixed words the agent can't
-// change), what the reply read (SourcesLine.tsx, D81), its words (Markdown replies load their renderer when first
-// shown), Copy, the model that wrote it and a line where that model changed (D82), a note when the agents it asked
-// didn't answer, the links it hands over, what it remembered (D49) and where things are on a computer it offered to
-// remember (D80), and the cards under it (ChatCards.tsx, ChatDisplay.tsx). Where it sits among its neighbours (a new
-// day, a fresh start, a run of one voice) comes from the transcript.
+// One message in the transcript: who said it and when (an agent's face in the margin, yours beside your bubble, D93),
+// the app's scam warnings (D79, fixed words the agent can't change), what the reply read (SourcesLine.tsx, D81), its
+// words (Markdown replies load their renderer when first shown), Copy, the model that wrote it and a stamp where that
+// model changed (D82), who has your latest message, a note when the agents it asked didn't answer, the links it hands
+// over, what it remembered (D49) and where things are on a computer it offered to remember (D80), and the cards under
+// it (ChatCards.tsx, ChatDisplay.tsx). Where it sits among its neighbours (a new day, a fresh start, a run of one
+// voice) comes from the transcript.
 import { Fragment, Suspense, lazy, useState } from "react";
+import type { CSSProperties } from "react";
 import { Bookmark, CalendarPlus, Check, CircleAlert, Copy, ExternalLink, FolderSearch, Mail, Monitor, RotateCcw, ShieldAlert, Sparkles, X } from "lucide-react";
 import type { EngineInfo } from "../atlas.ts";
 import { AgentDraftCard, AskCard, CardBoundary, ProposalCard } from "../ChatCards.tsx";
@@ -32,6 +34,8 @@ import { effortLabels } from "../ownModel.ts";
 import type { Effort } from "../../supabase/functions/agent/responses.ts";
 import { ThinkingGlyph } from "./ThinkingGlyph.tsx";
 import { VendorMark } from "./VendorMark.tsx";
+import { UnderMessage, YouFace } from "./Voices.tsx";
+import type { You } from "./Voices.tsx";
 
 /**
  * The app's scam warnings above a reply (agents-design D79), in its own fixed words by kind, never the model's, and
@@ -132,7 +136,7 @@ export type RowPlace = {
   opens: boolean;
   /** Back-to-back with the same voice on the same day: the repeated name drops. */
   grouped: boolean;
-  /** Another voice than the chat's own agent: its face sits in the margin. */
+  /** An agent's reply: its face and name in the margin at the start of its run (every agent, agents-design D93). */
   gutter: boolean;
 };
 
@@ -173,12 +177,16 @@ export type CardActions = {
   onConnections?: () => void;
 };
 
-export function MessageRow({ thread, index, place, speaker, needle, readOnly, busy, chipsOpen, silent, retry, engine, today, left, readBy, actions }: {
+type RowProps = {
   thread: Thread;
   index: number;
   place: RowPlace;
   /** An agent by id, Atlas when none is given. */
   speaker: (id?: string) => Agent | undefined;
+  /** The speaking agent's colour, for its bubble's tint. */
+  hue?: string;
+  /** Your face beside your messages (D93). */
+  you?: You;
   /** The find bar's query, lowercased: hits are marked and Markdown shows plain. */
   needle: string;
   readOnly: boolean;
@@ -195,15 +203,20 @@ export function MessageRow({ thread, index, place, speaker, needle, readOnly, bu
   today: string;
   /** Live replies left today, for a question's Send. */
   left?: number;
-  /** Your latest message, once the agent answering it has it: its face peeks round the bubble's corner (D89). */
+  /** Your latest message, once the agent answering it has it: its face arrives under the bubble with "Seen" (D93). */
   readBy?: Agent;
   actions: CardActions;
-}) {
+};
+
+export function MessageRow(props: RowProps) {
+  const { thread, index, place, speaker, hue, you, needle, readOnly, busy, chipsOpen, silent, retry, engine, today, left, readBy, actions } = props;
   const portraitSrc = usePortraitSrc();
   const message = thread.messages[index];
   const { day, newDay, opens, grouped, gutter } = place;
   const agent = message.role === "agent" ? speaker(message.agentId) : undefined;
-  const named = gutter && !grouped;
+  // A change of model is stamped on the reply's name line, so a reply that would sit grouped names itself (D82, D93).
+  const switched = switchedFrom(thread, index);
+  const named = gutter && (!grouped || switched);
   const asker = message.answers ? speaker(thread.messages.find((item) => item.ask?.id === message.answers)?.agentId) : undefined;
   const asked = message.followsUp ? thread.messages.find((item) => item.ask?.id === message.followsUp)?.ask : undefined;
   const followed = asked && speaker(asked.to);
@@ -215,21 +228,19 @@ export function MessageRow({ thread, index, place, speaker, needle, readOnly, bu
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1500);
   });
-  // The face peeks in once, for a message just sent; an older one shows it still (D89).
-  const [drawnAt] = useState(Date.now);
-  const read = readBy && (
-    <Tip label={`Read by ${readBy.name}`}><img className="message-read" src={portraitSrc(readBy)} alt={`Read by ${readBy.name}`}
-      data-fresh={(message.at && drawnAt - Date.parse(message.at) < 30_000) || undefined} /></Tip>
-  );
+  const mine = message.role === "user" && !message.reads;
+  // Under your first message, while you have no picture of your own, the offer to add one (D93).
+  const offer = mine && you && !you.chosen && thread.messages.filter((item) => item.role === "user" && !item.reads).length === 1 ? you.onOpen : undefined;
   const { onModel, onRetry, onChoose, onUnremember, onLearn, onProposal, onArchiveAgent, onAsk } = actions;
   return (
     <Fragment>
     {opens && <div className="session-break"><span>New conversation</span>{message.at && <time dateTime={message.at}>{clock(message.at)}</time>}</div>}
-    {switchedFrom(thread, index) && <div className="model-switch" role="note"><span>{agent?.name ?? "They"} now on <ModelUsed model={message.usage!.model!} effort={message.usage!.effort} /></span></div>}
     <div data-message-id={message.id} className={`chat-message ${message.role}${message.reads ? " reads" : ""}${gutter ? " gutter" : ""}${grouped ? " grouped" : ""}`}
-      data-day={newDay ? day : undefined}>
+      data-day={newDay ? day : undefined} style={hue && message.role === "agent" ? { "--speaker-hue": hue } as CSSProperties : undefined}>
+      {mine && !grouped && you && <YouFace you={you} />}
       {named && <div className="message-speaker">
         {agent && <img src={portraitSrc(agent)} alt="" />}{agent?.name ?? "Agent"}
+        {switched && <span className="message-switch">now on <ModelUsed model={message.usage!.model!} effort={message.usage!.effort} /></span>}
         {message.at && <time dateTime={message.at}>{clock(message.at)}</time>}
       </div>}
       {label && <div className="message-label">
@@ -242,9 +253,10 @@ export function MessageRow({ thread, index, place, speaker, needle, readOnly, bu
       {message.role === "agent" && message.used && <Sources used={message.used} today={today} onReconnect={readOnly ? undefined : actions.onConnections} />}
       {message.reads ? <p className="message-reads"><Sparkles size={13} aria-hidden="true" />
         <span>{speaker(handed?.agentId)?.name ?? "The agent"} read what <code>{handed?.proposal?.run?.command ?? "the command"}</code> printed</span></p>
-        : needle ? <p><Marked text={message.text} query={needle} />{read}</p>
+        : needle ? <p><Marked text={message.text} query={needle} /></p>
         : message.role === "agent" && hasMarks(message.text) ? <Suspense fallback={<p>{message.text}</p>}><RichText text={message.text} /></Suspense>
-        : message.text && <p>{message.text}{read}</p>}
+        : message.text && <p>{message.text}</p>}
+      <UnderMessage at={message.at} readBy={readBy} offer={offer} />
       {/* When and where, and Copy: shown on hover or focus, in the gap under the message. */}
       <div className="message-tools">
         {!named && !label && message.at && <time dateTime={message.at}>{clock(message.at)}</time>}

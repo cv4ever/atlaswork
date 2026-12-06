@@ -3,7 +3,7 @@
 // Picking an earlier one reads it on its own (`useReading`), with the reading bar in place of the message box (`ReadingBar`).
 import { useState } from "react";
 import { Menu } from "@base-ui/react/menu";
-import { ChevronDown, ChevronLeft, ChevronRight, History, NotebookText, Search, SquarePen } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, History, NotebookText, Search, SquarePen } from "lucide-react";
 import { dayLabel, formatDate, locale } from "../dates.ts";
 import type { ChatMessage } from "../model.ts";
 import { Picker, Tip } from "../Popups.tsx";
@@ -23,6 +23,14 @@ export function useReading(threadId: string, sittings: Sitting[], sessionStart: 
 }
 
 /** When a conversation last moved: the time today, "Yesterday", else the date. */
+/** The conversation New folded away (D28), named, one step back: a tab hanging from the header's lower edge (D93); a tap reads it on its own. */
+export function PreviousTab({ sitting, now, onRead }: { sitting: Sitting; now: number; onRead: (start: number) => void }) {
+  return (
+    <div className="chat-previous"><button type="button" onClick={() => onRead(sitting.start)}>
+      <ChevronUp size={14} aria-hidden="true" />Previous: <strong>{sitting.title}</strong><small>{whenOf(sitting.at, now)}</small></button></div>
+  );
+}
+
 export function whenOf(at: string | undefined, now: number) {
   const day = dayLabel(at, now);
   return day === "Today" && at ? formatDate(new Date(at), { hour: "2-digit", minute: "2-digit" }) : day;

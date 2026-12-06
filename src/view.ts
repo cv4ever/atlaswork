@@ -2,6 +2,7 @@
 // each part memoized on exactly the inputs it reads. Components subscribe to one part each (`useView` in
 // appContext.tsx), so a part keeps its identity until its own inputs change: opening chat doesn't redraw the page, and a
 // saved scroll position redraws nothing (docs/adr/0002). No React dependency.
+import type { Welcome } from "./agents.ts";
 import type { AgentEngine, EngineInfo } from "./atlas.ts";
 import { briefOf, domainBriefOf, isSpeaking } from "./brief.ts";
 import type { Brief, BriefState } from "./brief.ts";
@@ -75,7 +76,7 @@ export type ChatView = {
   sittings: Sitting[];
   unreadTotal: number;
   roster: RosterEntry[];
-  welcome: string;
+  welcome: Welcome;
 };
 type PlaceGroup = { label: string; options: { value: string; label: string }[] };
 export type View = {

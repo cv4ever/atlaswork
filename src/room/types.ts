@@ -67,8 +67,8 @@ export type Discovery = {
   unreadTotal: number;
   /** Every active agent, in roster order. */
   roster: RosterRow[];
-  /** What the current Thread says before anyone writes: the agent's welcome, or who's in the room. */
-  welcome: string;
+  /** What the current Thread says before anyone writes: the agent's greeting, or who's in the room. */
+  welcome: crews.Welcome;
 };
 /** What a round of routines did. `failed` holds each failed run's reason, in order. */
 export type RoutineRun = { ran: number; posted: number; failed: string[]; offline?: boolean };

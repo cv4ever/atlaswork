@@ -67,14 +67,14 @@ function summaries(data: WorkspaceData, projects: Project[]) {
   return { entries, chats };
 }
 
-/** What a chat says before anyone writes: the agent's welcome, or who's in the room and who answers first. */
-function welcomeOf(data: WorkspaceData, selected: ThreadSummary, profileName: string) {
+/** What a chat says before anyone writes: the agent's greeting, or who's in the room and who answers first. */
+function welcomeOf(data: WorkspaceData, selected: ThreadSummary, profileName: string): crews.Welcome {
   const lead = selected.agents[0];
-  if (selected.kind === "agent") return crews.welcomeOf(lead, crews.scopeLabelOf(data, lead.id), data, profileName);
-  if (!selected.agents.length) return "Nobody here is active any more. Restore an agent from the Archive to keep talking.";
+  if (selected.kind === "agent") return crews.welcomeOf(lead, crews.scopeLabelOf(data, lead.id), profileName);
+  if (!selected.agents.length) return { hi: "", line: "Nobody here is active any more. Restore an agent from the Archive to keep talking." };
   const names = selected.agents.map((agent) => agent.name).join(", ").replace(/, ([^,]*)$/, " and $1");
   const where = selected.kind === "project" ? ` for ${selected.label}` : "";
-  return `${names} ${selected.agents.length === 1 ? "is" : "are"} here${where}. ${lead.name} answers first; @name to ask someone else.`;
+  return { hi: "", line: `${names} ${selected.agents.length === 1 ? "is" : "are"} here${where}. ${lead.name} answers first; @name to ask someone else.` };
 }
 
 export function discover(data: WorkspaceData, session: Session, { domain, projectId, context }: ChatPlace, activity: Activity): Discovery {

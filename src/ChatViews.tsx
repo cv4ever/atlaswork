@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { CircleCheck, NotebookText, Settings2, Trash2, Users } from "lucide-react";
 import AgentPanel from "./AgentPanel.tsx";
+import type { You } from "./chat/Voices.tsx";
 import { modelLabel, useModelState } from "./modelMenu.ts";
 import { chatModelOf, inChat, recentModels } from "./chatModel.ts";
 import type { AgentTab } from "./ui.ts";
@@ -28,6 +29,14 @@ import { Tip } from "./Popups.tsx";
 
 const clockOf = (at: string) => formatDate(new Date(at), { hour: "2-digit", minute: "2-digit" });
 
+/** You beside your messages (agents-design D93): your picture, whether you chose one over the default initial, and what clicking it opens. */
+function useYou(onOpen: () => void): You {
+  const picture = useView((view) => view.profilePicture);
+  const name = useView((view) => view.session.profileName);
+  const chosen = useView((view) => !!(view.session.profileHue || view.session.profilePortrait || view.session.profilePhoto));
+  return { name, picture, chosen, onOpen };
+}
+
 /** The live conversation: in the side panel, or as the Chats page's conversation (D27). */
 export function ChatPanel({ where }: { where: "side" | "page" }) {
   const { actions, conversations, engine, signedIn, workbench, jobs: jobWatch } = useApp();
@@ -38,6 +47,7 @@ export function ChatPanel({ where }: { where: "side" | "page" }) {
   const hosted = signedIn && models.status === "ready" && models.provider.using === "hosted";
   const standing = useStanding(hosted);
   const { threadId, thread, current, strip, chats, welcome } = useView((view) => view.chat);
+  const you = useYou(() => actions.openSettings("you"));
   const data = useView((view) => view.data);
   const now = useView((view) => view.now);
   const draft = useView((view) => view.session.chatDraft);
@@ -155,8 +165,7 @@ export function ChatPanel({ where }: { where: "side" | "page" }) {
       current={current}
       strip={strip}
       chats={chats}
-      agents={data.agents}
-      welcome={welcome}
+      agents={data.agents} welcome={welcome} you={you}
       attached={noteById[thread.attachedNoteId ?? ""]}
       draft={draft}
       thinking={thinking[threadId] ?? null}

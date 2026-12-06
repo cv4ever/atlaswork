@@ -51,7 +51,7 @@ export async function checkChats(browser, origin) {
   // Tip also gives the button as its accessible description.
   const strip = () => tab.evaluate(() => document.querySelector('.chats-page .agent-header-actions [aria-label^="New conversation"]').getAttribute("aria-description"));
   const transcript = () => tab.evaluate(() => document.querySelector(".chats-page .agent-transcript").textContent);
-  const agentMessages = () => tab.evaluate(() => document.querySelectorAll(".chats-page .chat-message.agent:not(.welcome-message):not(.typing)").length);
+  const agentMessages = () => tab.evaluate(() => document.querySelectorAll(".chats-page .chat-message.agent:not(.typing)").length);
   try {
     url.search = new URLSearchParams({ fresh: "", today: new Date().toLocaleDateString("en-CA") }).toString();
     await tab.goto(url.href);
@@ -115,7 +115,7 @@ export async function checkChats(browser, origin) {
       const before = await agentMessages();
       await fill(".chats-page textarea", message);
       await tab.press("Enter");
-      await until((count) => document.querySelectorAll(".chats-page .chat-message.agent:not(.welcome-message):not(.typing)").length > count, before);
+      await until((count) => document.querySelectorAll(".chats-page .chat-message.agent:not(.typing)").length > count, before);
     };
     await ask("Anything due?");
     await click('.chats-page .agent-header-actions [aria-label^="New conversation"]');
@@ -199,7 +199,7 @@ export async function checkChats(browser, origin) {
     await tab.press("Enter");
     await until(() => !!document.querySelector(".chats-page .typing .typing-step .brand-mark")
       && /Reading notes/.test(document.querySelector(".chats-page .typing .typing-done")?.textContent ?? ""), null, 5000);
-    await until((count) => document.querySelectorAll(".chats-page .chat-message.agent:not(.welcome-message):not(.typing)").length > count, before);
+    await until((count) => document.querySelectorAll(".chats-page .chat-message.agent:not(.typing)").length > count, before);
     const sources = await tab.evaluate(() => [...[...document.querySelectorAll(".chats-page .message-sources")].at(-1).querySelectorAll("li")]
       .map((item) => item.querySelector(".source-chip")?.textContent ?? item.querySelector(".source-icon").getAttribute("aria-label")));
     assert.deepEqual([...sources], ["31Checked Google CalendarTue 24 – Mon 30 Nov", "Read your notes, looking for “dentist”"], "the calendar leads, the note is an icon");

@@ -4,7 +4,7 @@
 // message: chat/MessageRow.tsx) and the composer (chat/Composer.tsx), or the reading bar while an earlier conversation
 // is on screen. It asks the Room module for actions through page callbacks.
 import { useMemo, useRef, useState } from "react";
-import { ChevronUp, MessagesSquare } from "lucide-react";
+import { MessagesSquare } from "lucide-react";
 import { retryable } from "./sittings.ts";
 import type { Sitting } from "./sittings.ts";
 import { dayLabel, locale } from "./dates.ts";
@@ -12,7 +12,7 @@ import type { Agent, ChatMessage, Domain, Note, Proposal, Thread } from "./model
 import { ChatHeader } from "./chat/ChatHeader.tsx";
 import { sessionInfo } from "./chat/sessionInfo.ts";
 import type { EngineInfo } from "./atlas.ts";
-import type { ContextUse } from "./agents.ts";
+import type { ContextUse, Welcome as WelcomeWords } from "./agents.ts";
 import type { ChatModel } from "./chatModel.ts";
 import type { ModelSource } from "./modelMenu.ts";
 import { routineDate } from "./view.ts";
@@ -24,12 +24,16 @@ import { FindBar } from "./chat/FindBar.tsx";
 import type { Find } from "./chat/FindBar.tsx";
 import { hits } from "./chat/Marked.tsx";
 import { MessageRow } from "./chat/MessageRow.tsx";
+import type { You } from "./chat/Voices.tsx";
 import { Welcome, readerOf } from "./chat/Welcome.tsx";
 import { Typing } from "./chat/Typing.tsx";
 import type { Step } from "./room/types.ts";
 import { transcriptWindow } from "./chat/transcriptWindow.ts";
 import { useTranscriptScroll } from "./chat/useTranscriptScroll.ts";
-import { ConversationSwitcher, ReadingBar, summaryOf, useReading, whenOf } from "./chat/ConversationSwitcher.tsx";
+import { ConversationSwitcher, PreviousTab, ReadingBar, summaryOf, useReading, whenOf } from "./chat/ConversationSwitcher.tsx";
+
+/** An agent's colour, for its bubble's tint (D93): its chat's, which is its home domain's hue (none: a neutral tint); Atlas when none is named. */
+const hueIn = (chats: ChatEntry[], agentId = "atlas") => chats.find((entry) => entry.id === `agent:${agentId}`)?.hue;
 
 export default function AgentPanel(props: {
   /** Who answers this conversation: the first engine among its members that can. */
@@ -83,7 +87,9 @@ export default function AgentPanel(props: {
   chats: ChatEntry[];
   /** Everyone who might have spoken here, archived included. */
   agents: Agent[];
-  welcome: string;
+  welcome: WelcomeWords;
+  /** You, beside your own messages (D93); clicking your face opens your picture. */
+  you?: You;
   attached?: Note;
   draft: string;
   /** Who is writing a reply on this page right now; the composer waits for it. */
@@ -144,7 +150,7 @@ export default function AgentPanel(props: {
   details?: { open: boolean; onToggle: () => void };
 }) {
   const {
-    engine, thread, current, strip, chats, agents, welcome, thinking, awaited, finishing, progress, embedded, findable, jumpTo, usage, sessionStart,
+    engine, thread, current, strip, chats, agents, welcome, you, thinking, awaited, finishing, progress, embedded, findable, jumpTo, usage, sessionStart,
     sessionsToday, sittings, now, status, replying, allowance, onPick, onClose, onNewRoom, onShowAll, onExpand, onNewSession,
   } = props;
   const transcript = useRef<HTMLDivElement>(null);
@@ -206,14 +212,13 @@ export default function AgentPanel(props: {
         onFind={() => (find ? setFind(null) : openFind())} onNewSession={thinking ? undefined : onNewSession} onExpand={onExpand} onClose={onClose}
         onList={props.onList} />
       {find && <FindBar find={find} found={found} current={findIndex} onFind={setFind} onEscape={() => { setFind(null); composer.current?.focus(); }} />}
+      {folded && <PreviousTab sitting={folded} now={now} onRead={onRead} />}
       <div className="agent-transcript" ref={transcript} aria-live="polite" aria-relevant="additions">
-        {folded && <div className="chat-previous"><button type="button" onClick={() => onRead(folded.start)}>
-          <ChevronUp size={14} aria-hidden="true" />Previous: <strong>{folded.title}</strong><small>{whenOf(folded.at, now)}</small></button></div>}
-        {!reading && <Welcome agent={!room && !shown.some((index) => thread.messages[index].role === "user") ? current.agents[0] : undefined} welcome={welcome} />}
+        {/* The welcome belongs to an empty chat: once anything is written it's gone (D93). */}
+        {!reading && !shown.length && !typing && <Welcome agent={room ? undefined : current.agents[0]} welcome={welcome} />}
         {first > 0 && !hidden && !reading && <button className="chat-earlier" onClick={onShowAll}><MessagesSquare size={14} />{first.toLocaleString(locale)} earlier messages</button>}
         {shown.map((index, position) => {
           const message = thread.messages[index];
-          const agent = message.role === "agent" ? speaker(message.agentId) : undefined;
           const day = days[index];
           const previous = shown[position - 1];
           const newDay = previous === undefined || days[previous] !== day;
@@ -222,12 +227,10 @@ export default function AgentPanel(props: {
           const opens = index > 0 && starts.has(index) && !(hidden && index === hidden) && index !== reading?.start;
           // Back-to-back messages from one voice on one day drop the repeated name, like a chat app.
           const grouped = !newDay && !opens && !message.routine && before?.role === message.role && before.agentId === message.agentId;
-          // A one-to-one chat never repeats who is talking; a room, or another agent answering here, names each voice with
-          // its face in the margin.
-          const gutter = message.role === "agent" && (room || agent?.id !== current.agents[0]?.id);
           return (
-            <MessageRow key={message.id} thread={thread} index={index} place={{ day, newDay, opens, grouped, gutter }} speaker={speaker}
-              needle={needle} readOnly={current.readOnly} busy={!!thinking} chipsOpen={index > lastWritten && !thinking}
+            <MessageRow key={message.id} thread={thread} index={index} place={{ day, newDay, opens, grouped, gutter: message.role === "agent" }} speaker={speaker}
+              needle={needle} readOnly={current.readOnly} busy={!!thinking} chipsOpen={index > lastWritten && !thinking} you={you}
+              hue={hueIn(chats, message.agentId)}
               silent={message.role === "user" ? missed(message) : []} retry={message.id === retryId} engine={engine} today={today}
               left={allowance ? Math.max(0, allowance.cap - allowance.used) : undefined} readBy={index === lastWritten ? reader : undefined} actions={props} />
           );
@@ -235,7 +238,7 @@ export default function AgentPanel(props: {
         {thread.messages.length > 0 && session.clear && !hidden && !reading && (
           <div className="session-break"><span>New conversation</span><small>Your next message starts it</small></div>
         )}
-        {typing && !reading && <Typing agent={typing} room={room} steps={progress} />}
+        {typing && !reading && <Typing agent={typing} hue={hueIn(chats, typing.id)} steps={progress} />}
       </div>
       {reading ? <ReadingBar past={past} reading={reading} now={now} who={room ? "Everyone here" : current.label} onRead={onRead} />
         // The box takes the panel's own props by name (engine, draft, the note and model callbacks); only these are its own.

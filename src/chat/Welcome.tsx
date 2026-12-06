@@ -1,23 +1,22 @@
-// What a chat says before you write (agents-design D89): in a one-to-one chat nobody has written in yet, the agent's
-// hello card (its face, which waves in once, its name and role, and the rest of its welcome); otherwise the welcome as
-// a quiet line. And who has your latest message, whose face peeks round its bubble. Styles: `.chat-hello` in agents.css.
+// What an empty chat says before you write (agents-design D93): in a one-to-one chat, the agent's hello card (its
+// face, which waves in once, a greeting and one line, Atlas asking for the week's plate); in a room, who's here.
+// Once anything is written the welcome is gone. And who has your latest message, whose face arrives under it (X1).
+// Styles: `.chat-hello` in agents.css.
 import { usePortraitSrc } from "../crewStyle.ts";
+import type { Welcome as WelcomeWords } from "../agents.ts";
 import type { Agent, ChatMessage } from "../model.ts";
 
-/** The welcome without the greeting the card's heading already says ("Hi, I'm Helm, business strategist."). */
-const afterGreeting = (welcome: string) => welcome.replace(/^(?:Welcome to Atlaswork\. )?(?:Hi\b[^.]*|I'm [^.]*)\.\s*/, "");
-
-/** The welcome: `agent`'s hello card when given, else the plain line. */
-export function Welcome({ agent, welcome }: { agent?: Agent; welcome: string }) {
+/** The welcome: `agent`'s hello card when given, else the room's line. */
+export function Welcome({ agent, welcome }: { agent?: Agent; welcome: WelcomeWords }) {
   const portraitSrc = usePortraitSrc();
-  if (!agent) return <div className="chat-message agent welcome-message"><p>{welcome}</p></div>;
+  if (!agent) return <p className="chat-welcome-line">{welcome.line}</p>;
   return (
     <div className="chat-hello">
       <img src={portraitSrc(agent)} alt="" />
       <div>
-        <p className="chat-hello-name">Hi, I'm {agent.name}</p>
-        {agent.role && <p className="chat-hello-role">{agent.role}</p>}
-        <p>{afterGreeting(welcome)}</p>
+        <p className="chat-hello-hi">{welcome.hi}</p>
+        <p className="chat-hello-line">{welcome.line}</p>
+        {welcome.note && <p className="chat-hello-note">{welcome.note}</p>}
       </div>
     </div>
   );

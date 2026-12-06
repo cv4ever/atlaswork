@@ -145,18 +145,14 @@ export function scopeLabelOf(data: WorkspaceData, agentId: string) {
     !project.archived && live.has(project.area) && scope.projects.has(project.id) && !scope.domains.has(project.area));
   return [...scope.domains, ...extra.map((project) => project.title)].join(", ");
 }
-/** "A, B and C", or "A, B and 3 more" past four names. */
-const few = (names: string[]) => names.length > 4 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`
-  : names.join(", ").replace(/, ([^,]*)$/, " and $1");
+/** What a chat says before anyone writes (agents-design D93): a greeting, one line, and for a crew agent where it works. */
+export type Welcome = { hi: string; line: string; note?: string };
 
-/** How an agent introduces itself the first time you open its thread. Atlas names what's set up and asks for the week's plate (D35). */
-export function welcomeOf(agent: Agent, scopeLabel: string, data?: WorkspaceData, name = "") {
-  if (agent.id !== atlasId)
-    return `Hi, I'm ${agent.name}, ${agent.role.toLocaleLowerCase()}. ${scopeLabel ? `I look after ${scopeLabel}.` : "I'm not assigned anywhere yet, so attach a note and I'll work from that."} Ask me for next steps any time.`;
-  const domains = data?.domains.filter((domain) => !domain.archived).map((domain) => domain.name) ?? [];
-  const crew = data?.agents.filter((item) => item.id !== atlasId && !item.archived).map((item) => item.name) ?? [];
-  const setup = domains.length > 1 || crew.length ? ` You've set up ${few(domains)}${crew.length ? `, with ${few(crew)} on the crew` : ""}.` : "";
-  return `${name.trim() ? `Hi ${name.trim()}, I'm Atlas.` : "Welcome to Atlaswork. I'm Atlas."}${setup} Tell me what's on your plate this week, a few lines is plenty, and I'll sort it into tasks for you to approve. Anything else can wait.`;
+/** How an agent opens an empty one-to-one chat: Atlas greets you by name and asks for the week's plate (D35); the crew say who they are. */
+export function welcomeOf(agent: Agent, scopeLabel: string, name = ""): Welcome {
+  if (agent.id === atlasId) return { hi: name.trim() ? `Hi ${name.trim()}` : "Welcome to Atlaswork", line: "What's on your plate this week?" };
+  return { hi: `Hi, I'm ${agent.name}${agent.role ? `, ${agent.role.toLocaleLowerCase()}` : ""}`, line: "What can I help with?",
+    note: scopeLabel ? `I look after ${scopeLabel}.` : "I'm not assigned anywhere yet, so attach a note and I'll work from that." };
 }
 
 /** The window the meter measures against: models differ, and 128k tokens is the common size. */

@@ -352,7 +352,7 @@ test("Thread discovery offers implicit and empty Rooms without creating records,
   assert.ok(context.chats.some((entry) => entry.id === "team:team"));
   assert.deepEqual(context.chats.map((entry) => [entry.id, entry.group]),
     [["agent:atlas", "Everywhere"], ["team:team", "Teams"], ["agent:muse", "Everyday"], ["room:studio", "Everyday"]], "the chat list files chats in order");
-  assert.equal(context.welcome, "Atlas and Muse are here for Launch. Atlas answers first; @name to ask someone else.");
+  assert.equal(context.welcome.line, "Atlas and Muse are here for Launch. Atlas answers first; @name to ask someone else.");
   assert.deepEqual(context.roster.map((row) => [row.agent.id, row.here, row.emoji]), [["atlas", true, undefined], ["muse", true, data.domains[0].emoji]]);
   assert.deepEqual(local.data().threads, [], "discovering virtual Rooms does not persist them");
   const id = rooms.startRoom("Research", ["atlas", "muse"]);
@@ -366,7 +366,7 @@ test("Thread discovery offers implicit and empty Rooms without creating records,
   assert.deepEqual(picked.strip.map((entry) => entry.id), ["agent:atlas", "room:studio", "agent:muse", id]);
   await workbench.navigate("area:Everyday");
   assert.equal(rooms.discover().current.id, "agent:muse", "a Picked chat holds only in the place it was picked");
-  assert.match(rooms.discover().welcome, /I look after Everyday\./);
+  assert.match(rooms.discover().welcome.note ?? "", /I look after Everyday\./);
   await workbench.navigate("project:studio");
   assert.equal(rooms.discover().current.id, id);
   rooms.pickChat("room:missing");
