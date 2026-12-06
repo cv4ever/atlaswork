@@ -41,7 +41,11 @@
 .agent-topic > svg { flex: none; color: color-mix(in oklab, var(--hue-ink) 70%, var(--ink)); }
 .agent-topic > svg:last-child { color: var(--muted); }
 .agent-topic > span { min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.agent-topic[data-fresh] > span { flex: none; font-weight: 400; font-style: italic; color: var(--muted); }
+.agent-topic[data-fresh] > span { flex: none; padding-right: 2px; font-weight: 400; font-style: italic; color: var(--muted); }
+/* "New conversation" stays whole, so its button keeps its width and the line after it gives way instead (it once spilled
+   over "Bookkeeper · last wrote" in the side panel). */
+.agent-topic[data-fresh] { flex-shrink: 0; }
+.agent-topic[data-fresh] + .agent-meta { flex: 0 1 auto; min-width: 0; }
 .agent-topic:is(:hover, [aria-expanded="true"]) { background: var(--recessed); color: var(--ink); }
 .agent-meta { flex: none; max-width: 60%; font-size: var(--text-xs); color: var(--muted); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-status { display: block; max-width: 100%; font-size: var(--text-xs); color: var(--muted); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
