@@ -1,3 +1,7 @@
 # esbuild's install script checks its platform binary; Vite needs it. Without a decision, CI installs fail (ERR_PNPM_IGNORED_BUILDS).
 allowBuilds:
   esbuild: true
+# A patched glob for workbox-build (through vite-plugin-pwa), which still asks for glob 11 (Dependabot, 2026-12-06).
+# Drop it once vite-plugin-pwa's workbox-build asks for glob 14.0.6 or later.
+overrides:
+  glob@>=9 <14.0.6: ^14.0.6
