@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="preload" href="/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="./prototypes.css" />
+    <title>Who's talking: chat mockups · Atlaswork</title>
+  </head>
+  <body>
+    <main class="page">
+      <h1>Who's talking</h1>
+      <p class="lede">Two questions from your screenshot: what happens to Atlas's welcome (W), and how your messages and an agent's show who wrote them (V). Frames are the Chats page at its real width, live: type in a box and press Enter, tap an answer, switch W frames between an empty chat and one you've written in. W and V options mix freely.</p>
+
+      <ul class="findings">
+        <li><span class="code">F1</span><b>The welcome never leaves.</b> 53 words above every conversation, including ones you've already written in, and most of it lists the domains and crew you picked yourself.</li>
+        <li><span class="code">F2</span><b>The face on your bubble isn't you.</b> It's Atlas, marking who has your message (D89). In a one-to-one chat it reads as your avatar.</li>
+        <li><span class="code">F3</span><b>Atlas's replies carry no face and no name.</b> The only difference between your words and his is which side they sit on and a grey tint.</li>
+        <li><span class="code">F4</span><b>Three full-width rules in the first 360px.</b> Previous, Today and "Atlas now on GPT-6.2 Sol" each draw a line across the page, the model one louder than the reply under it.</li>
+      </ul>
+
+      <div class="toolbar" role="group" aria-label="Show">
+        <span>Mode</span>
+        <span class="seg"><button data-theme-pick="light" aria-pressed="true">Light</button><button data-theme-pick="dark" aria-pressed="false">Dark</button></span>
+        <button class="quiet" data-reset>Reset the demos</button>
+      </div>
+
+      <h2>W · The welcome</h2>
+      <p class="thesis">One rule in all three: the welcome belongs to an empty chat. Once you've written, it's gone from the transcript; what changes is where its words go. These frames use V1's faces.</p>
+
+      <h3><span class="code">W1</span> Hello, then gone <span class="rec">Recommended</span></h3>
+      <ul class="tradeoffs"><li><b>For:</b> eight words instead of 53: "Hi Carlos. What's on your plate this week?" with three starters. Nothing about your setup, which the Domains and Agents pages already show.</li><li><b>Against:</b> a first-time person no longer reads that Atlas turns lines into tasks; the starters and the box's placeholder have to say it.</li></ul>
+      <div class="frames" data-frame="w1"></div>
+
+      <h3><span class="code">W2</span> A note taped to the top</h3>
+      <ul class="tradeoffs"><li><b>For:</b> keeps the whole welcome, setup included, as a paper note with Atlas's stamp; after your first message it folds into a dog-eared corner you can open again.</li><li><b>Against:</b> the most whimsy and the most to draw; a folded corner is one more thing in the transcript's top edge.</li></ul>
+      <div class="frames" data-frame="w2"></div>
+
+      <h3><span class="code">W3</span> Atlas asks from the box</h3>
+      <ul class="tradeoffs"><li><b>For:</b> no welcome in the transcript at all. Atlas peeks over the message box with his question, and the placeholder carries "a few lines is plenty"; he ducks out of sight once you send.</li><li><b>Against:</b> the empty transcript has nothing in it but a drawn sprig; the question sits where your eyes go to type, not where they read.</li></ul>
+      <div class="frames" data-frame="w3"></div>
+
+      <h2>V · Faces on both sides</h2>
+      <p class="thesis">One rule in all three: you are round, agents are square, the same split as the Library's people and the crew's portraits. Your face is your picture from Settings, or your initial on your colour. Who has your message moves off your bubble to a small "Seen" under it. Each comes on the Chats page and in the 360px side panel.</p>
+
+      <h3><span class="code">V1</span> Faces in the margin <span class="rec">Recommended</span></h3>
+      <ul class="tradeoffs"><li><b>For:</b> what every messenger taught: a face at the start of each turn, the bubble's tucked corner pointing at it, Atlas's bubble in his own colour at 10%. The model change becomes a stamp on his name line instead of a rule.</li><li><b>Against:</b> the least surprising of the three; costs 40px of width per side, which the side panel feels.</li></ul>
+      <div class="frames pair" data-frame="v1"></div>
+
+      <h3><span class="code">V2</span> Letters</h3>
+      <ul class="tradeoffs"><li><b>For:</b> each turn is a paper slip: Atlas's carries his face as a postage stamp and signs off in Fraunces, yours is lined paper sealed with your initial in wax. A sent slip drops onto the pile and settles crooked.</li><li><b>Against:</b> slips are heavier than bubbles; a quick back-and-forth of one-liners becomes a stack of small papers.</li></ul>
+      <div class="frames pair" data-frame="v2"></div>
+
+      <h3><span class="code">V3</span> The vine</h3>
+      <ul class="tradeoffs"><li><b>For:</b> the rail's sage vine runs down the conversation; Atlas's words hang off leaves on the left, yours on the right, each face a bud on the stem. A new message unfurls on its leaf. Nothing else in the app looks like it.</li><li><b>Against:</b> the stem takes the middle of the page; in the side panel it moves to the left edge and both voices hang on one side, told apart only by face and tint.</li></ul>
+      <div class="frames pair" data-frame="v3"></div>
+
+      <h2>Extras, pick any</h2>
+      <ul class="extras">
+        <li><span class="code">X1</span> <b>Atlas nods when he reads you.</b> In place of the peeking face, his face in the margin dips once when your message reaches him, then the "Seen" appears.</li>
+        <li><span class="code">X2</span> <b>Times on hover.</b> Turn times sit beside the name only while you point at a turn; the day still divides the transcript.</li>
+        <li><span class="code">X3</span> <b>Your face opens your profile.</b> Click it to change your picture; with no picture set, a dashed ring on the first send says "Add your picture".</li>
+        <li><span class="code">X4</span> <b>Previous as a tab, not a rule.</b> The "Previous: How's it going? 14:42" line becomes a small pull-tab at the transcript's top edge, so the first full-width line is the day.</li>
+      </ul>
+    </main>
+    <script src="./icons.js"></script>
+    <script src="./prototypes.js"></script>
+  </body>
+</html>
