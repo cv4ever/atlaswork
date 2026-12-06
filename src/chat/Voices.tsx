@@ -1,8 +1,7 @@
 // Who's talking (agents-design D93): your picture beside your messages, round as people are, which opens Settings →
-// You; and under your latest message, who has it ("Seen", the face dropping in and nodding once just after you send),
-// with a quiet offer to add a picture under your first message while you have none. Styles: chat-panel.css, agents.css.
+// You; and under your latest message, who has it ("Seen", the face dropping in and nodding once just after you send).
+// Styles: chat-panel.css, agents.css.
 import { useState } from "react";
-import { UserRound } from "lucide-react";
 import { usePortraitSrc } from "../crewStyle.ts";
 import type { Agent } from "../model.ts";
 import { Tip } from "../Popups.tsx";
@@ -22,17 +21,16 @@ export function YouFace({ you }: { you: You }) {
   );
 }
 
-/** Under your message: who has it, and (`offer`) the way to add a picture. Draws nothing when there's neither. */
-export function UnderMessage({ at, readBy, offer }: { at?: string; readBy?: Agent; offer?: () => void }) {
+/** Under your message: who has it. Draws nothing when nobody has it yet. */
+export function UnderMessage({ at, readBy }: { at?: string; readBy?: Agent }) {
   const portraitSrc = usePortraitSrc();
   // The face arrives once, for a message just sent; an older one shows it still.
   const [drawnAt] = useState(Date.now);
-  if (!readBy && !offer) return null;
+  if (!readBy) return null;
   return (
     <div className="message-under">
-      {offer && <button type="button" className="message-picture" onClick={offer}><UserRound size={12} aria-hidden="true" />Add your picture</button>}
-      {readBy && <Tip label={`Read by ${readBy.name}`}><span className="message-seen" data-fresh={(at && drawnAt - Date.parse(at) < 30_000) || undefined}>
-        <img src={portraitSrc(readBy)} alt="" /><span>Seen</span></span></Tip>}
+      <Tip label={`Read by ${readBy.name}`}><span className="message-seen" data-fresh={(at && drawnAt - Date.parse(at) < 30_000) || undefined}>
+        <img src={portraitSrc(readBy)} alt="" /><span>Seen</span></span></Tip>
     </div>
   );
 }

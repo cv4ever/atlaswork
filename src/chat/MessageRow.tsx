@@ -229,8 +229,6 @@ export function MessageRow(props: RowProps) {
     window.setTimeout(() => setCopied(false), 1500);
   });
   const mine = message.role === "user" && !message.reads;
-  // Under your first message, while you have no picture of your own, the offer to add one (D93).
-  const offer = mine && you && !you.chosen && thread.messages.filter((item) => item.role === "user" && !item.reads).length === 1 ? you.onOpen : undefined;
   const { onModel, onRetry, onChoose, onUnremember, onLearn, onProposal, onArchiveAgent, onAsk } = actions;
   return (
     <Fragment>
@@ -256,7 +254,7 @@ export function MessageRow(props: RowProps) {
         : needle ? <p><Marked text={message.text} query={needle} /></p>
         : message.role === "agent" && hasMarks(message.text) ? <Suspense fallback={<p>{message.text}</p>}><RichText text={message.text} /></Suspense>
         : message.text && <p>{message.text}</p>}
-      <UnderMessage at={message.at} readBy={readBy} offer={offer} />
+      <UnderMessage at={message.at} readBy={readBy} />
       {/* When and where, and Copy: shown on hover or focus, in the gap under the message. */}
       <div className="message-tools">
         {!named && !label && message.at && <time dateTime={message.at}>{clock(message.at)}</time>}
