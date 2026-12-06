@@ -244,8 +244,8 @@ test("an agent proposes a page only with Arrange pages on, and Undo refuses once
   assert.ok(specsOf({ agent: atlas, data }).some((spec) => spec.name === "arrange_page"), "Atlas can always arrange pages, whatever is stored");
   const bench = { ...agent, id: "bench", tools: { "arrange-pages": true } };
   assert.deepEqual(specsOf({ agent: bench, data: { ...data, agents: [...data.agents, bench] } }).map((spec) => spec.name),
-    ["complete_tasks", "reschedule_tasks", "plan_day", "review_changes", "propose_my_setup", "ask_agent", "offer_choices", "show_computers", "show_chart"],
-    "an agent without places is offered nothing that needs one, though it may still change how it works (D69), ask another agent, offer answers to tap or show numbers");
+    ["complete_tasks", "reschedule_tasks", "plan_day", "review_changes", "propose_my_setup", "ask_agent", "offer_choices", "show_computers", "show_chart", "show_diagram"],
+    "an agent without places is offered nothing that needs one, though it may still change how it works (D69), ask another agent, offer answers to tap or show numbers and diagrams");
   const arranger = { ...agent, tools: { "arrange-pages": true } };
   const request = { agent: arranger, data };
   assert.match(specsOf(request).find((spec) => spec.name === "arrange_page")!.lookup!.result, new RegExp(`${mine} \\(goal: The ordinary, good stuff\\.\\): projects \\(projects, pace, full\\); tasks`));
@@ -420,6 +420,29 @@ test("a reply shows the computers' live card and a chart of numbers from elsewhe
   assert.deepEqual([drafts.display?.chart?.title, drafts.display?.choices], ["Price", ["Compare specs", "Watch the price"]]);
   const history: ChatMessage[] = [{ id: "a", role: "agent", agentId: agent.id, text: "The T14.", display: { computers: ["THANOS"], chart: drafts.display!.chart } }];
   assert.equal(historyOf({ agent, data, history })[0].text, "The T14.\n[In this reply you showed the computers card for THANOS; showed a bars chart, “Price”: A 1; B 2.]");
+});
+
+test("a reply draws a project's plan from its tasks, steps with a fork, or dated events, never another place's project (D91)", () => {
+  const { data, agent, mine } = workspace();
+  const request = { agent, data }, blind = { agent: { ...agent, tools: { "see-tasks": false } }, data };
+  const spec = specsOf(request).find((item) => item.name === "show_diagram")!;
+  assert.deepEqual([spec.args.kind.oneOf, spec.args.project?.oneOf], [["plan", "steps", "timeline"], [`${mine} / Taxes`]], "only its own projects");
+  assert.deepEqual(specsOf(blind).find((item) => item.name === "show_diagram")!.args.kind.oneOf, ["steps", "timeline"],
+    "without See tasks it draws no plan");
+  const shown = (args: Record<string, unknown>, from: Parameters<typeof displayOf>[0] = request) => displayOf(from, { command: "show_diagram", args })?.diagram;
+  assert.deepEqual(shown({ kind: "plan", project: `${mine} / taxes` }), { kind: "plan", place: "tax" });
+  assert.equal(shown({ kind: "plan", project: "Private / Secret" }), undefined, "another place's project");
+  assert.equal(shown({ kind: "plan", project: `${mine} / Taxes` }, blind), undefined);
+  assert.deepEqual(shown({ kind: "steps", title: "Renew a passport", items: [{ title: "Book online", note: "3 weeks out" },
+    { title: "Check your ID", fork: "Valid: go to step 3 | Expired: renew it first | nonsense" }, { title: " " }] }),
+  { kind: "steps", title: "Renew a passport", steps: [{ title: "Book online", note: "3 weeks out" },
+    { title: "Check your ID", fork: [{ label: "Valid", then: "go to step 3" }, { label: "Expired", then: "renew it first" }] }] },
+  "a fork needs two ways with words after each label; a blank step is dropped");
+  assert.equal(shown({ kind: "steps", title: "One", items: [{ title: "Only" }] }), undefined, "one step is no sequence");
+  assert.deepEqual(shown({ kind: "timeline", title: "Trip", items: [{ title: "Fly back", day: "2026-12-20" }, { title: "Fly out", day: "2026-12-12" }, { title: "Someday" }] }),
+    { kind: "timeline", title: "Trip", events: [{ day: "2026-12-12", title: "Fly out" }, { day: "2026-12-20", title: "Fly back" }] }, "dated events in order; an undated one left out");
+  const history: ChatMessage[] = [{ id: "a", role: "agent", agentId: agent.id, text: "Here's the plan.", display: { diagram: { kind: "plan", place: "tax" } } }];
+  assert.equal(historyOf({ agent, data, history })[0].text, `Here's the plan.\n[In this reply you showed the plan of Taxes.]`);
 });
 
 test("history keeps the latest 12 messages within about 6,000 characters and names other agents", () => {

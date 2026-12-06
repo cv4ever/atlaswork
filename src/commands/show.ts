@@ -1,9 +1,11 @@
 // Commands that show something in the reply and change nothing (D64): answers to tap, the person's widgets and tasks.
 import { calendarAccess, calendarLevels, canUse } from "../model.ts";
-import type { CalendarLevel, Chart, ChoiceAbout, Display } from "../model.ts";
+import type { CalendarLevel, Chart, ChoiceAbout, Diagram, Display } from "../model.ts";
+import { homeKey } from "../place.ts";
 import { isDay, texts, textOf, records } from "./define.ts";
 import type { CommandDef } from "./define.ts";
 import { widgetsHere, openTasks, openTitles, lower } from "./request.ts";
+import type { Request } from "./request.ts";
 
 // The chat always adds its own "Something else" (D89), so an answer that only says that would show twice.
 const otherwise = /^(something else|anything else|other|none of (these|the above)|neither)[.!…]*$/i;
@@ -160,6 +162,63 @@ export const show_chart: CommandDef = {
       ...limit !== undefined && kind !== "table" && { limit: { value: limit, ...limitLabel && { label: limitLabel }, bad: args.bad === "below" ? "below" as const : "above" as const } },
       ...kind === "meter" && { total }, ...kind === "meter" && mark !== undefined && mark > 0 && { mark: { value: mark, ...markLabel && { label: markLabel } } } };
     return { chart };
+  },
+};
+
+/** The agent's projects whose plan it may show (D91): its project places, when it may see tasks. */
+const plannable = (request: Request) => canUse(request.agent, "see-tasks")
+  ? [...request.workspace.places].filter(([, home]) => home.projectId && !home.topicId) : [];
+/** A fork as the model writes it, "Valid: go to step 3 | Expired: renew it first", as two or three ways on. */
+const forkOf = (value: unknown) => {
+  const ways = (textOf(value, 200) ?? "").split("|").flatMap((part) => {
+    const [label, ...then] = part.split(":");
+    const said = then.join(":").trim();
+    return label.trim() && said ? [{ label: label.trim().slice(0, 30), then: said.slice(0, 80) }] : [];
+  }).slice(0, 3);
+  return ways.length >= 2 ? ways : undefined;
+};
+// Diagrams (agents-design D91): shapes the app draws, as charts are (D90). A project's plan is drawn from its own
+// tasks, live; steps and dated events come from the agent, as a chart's numbers do.
+export const show_diagram: CommandDef = {
+  needs: [],
+  when: (request) => !request.routine && !request.asked,
+  spec: (request) => {
+    const projects = plannable(request).map(([name]) => name);
+    return {
+      shows: true,
+      description: "Draw a diagram under your reply: a project's plan from its own tasks (live, tickable), steps to follow in order with any fork, or dated events on a timeline.",
+      progress: "Drawing it out",
+      prompt: `When a plan, a how-to or a sequence of dates is clearer drawn than listed, call show_diagram and say in a sentence what matters in it, without repeating its steps.${projects.length ? " For how one of your projects is going or what comes next in it, show its plan." : ""} Use steps for how to do something, with a fork where it depends on an answer, and a timeline for dates that aren't tasks yet.`,
+      args: {
+        kind: { description: `${projects.length ? "plan (one of your projects, from its tasks), " : ""}steps (in order) or timeline (dated events).`,
+          oneOf: [...projects.length ? ["plan"] : [], "steps", "timeline"], show: true },
+        ...projects.length > 0 && { project: { description: "For a plan: the project, as your places name it.", oneOf: projects, show: true, optional: true } },
+        title: { description: "For steps or a timeline: a short title, such as “Renew a passport”.", optional: true, max: 60 },
+        items: { description: "For steps or a timeline: the steps in order, or the events.", list: { max: 10 }, optional: true, fields: {
+          title: { description: "The step or event, a few words." },
+          day: { description: "An event's day.", date: true, optional: true },
+          note: { description: "A few words under it: how long, how much, where.", optional: true },
+          fork: { description: "Where a step depends on an answer, the ways on, “Valid: go to step 3 | Expired: renew it first”.", optional: true } } },
+      },
+    };
+  },
+  show: (request, args) => {
+    if (args.kind === "plan") {
+      const home = plannable(request).find(([name]) => lower(name) === lower(textOf(args.project, 200) ?? ""))?.[1];
+      return home ? { diagram: { kind: "plan", place: homeKey(home) } } : undefined;
+    }
+    const title = textOf(args.title, 60);
+    const items = records(args.items, "title").flatMap((item) => {
+      const said = textOf(item.title, 80), note = textOf(item.note, 80);
+      return said ? [{ title: said, ...note && { note }, day: isDay(item.day) ? item.day : undefined, fork: forkOf(item.fork) }] : [];
+    }).slice(0, 10);
+    let diagram: Diagram | undefined;
+    if (args.kind === "steps" && title && items.length >= 2)
+      diagram = { kind: "steps", title, steps: items.map(({ title: step, note, fork }) => ({ title: step, ...note && { note }, ...fork && { fork } })) };
+    const dated = items.filter((item) => item.day).sort((a, b) => a.day!.localeCompare(b.day!));
+    if (args.kind === "timeline" && title && dated.length >= 2)
+      diagram = { kind: "timeline", title, events: dated.map(({ title: event, note, day }) => ({ day: day!, title: event, ...note && { note } })) };
+    return diagram && { diagram };
   },
 };
 

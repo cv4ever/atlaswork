@@ -11,6 +11,8 @@ export const changelog: Release[] = [
     changes: [
       "Ask an agent about your computers and it shows a card for each one: memory and every drive as a bar, ochre when it runs tight and clay when it's nearly full. The card stays current while it's on screen.",
       "When an answer rests on numbers from the web or a file, the agent draws them as bars, a meter, a line or a table, marks your budget or goal, and says in a sentence what they mean.",
+      "Ask how a project is going and the agent draws its plan: your tasks in date order, today marked, late ones in clay. Tick a step there to finish it.",
+      "How-to answers come as numbered steps, with the choice drawn where it depends on an answer; dates that aren't tasks yet come as a timeline.",
       "Next steps to tap now come under the chart they're about.",
     ],
   },

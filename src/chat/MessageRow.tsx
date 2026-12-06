@@ -25,6 +25,7 @@ import { CalendarAdd } from "./CalendarAdd.tsx";
 import { CalendarAsk } from "./CalendarAsk.tsx";
 import { Sources } from "./SourcesLine.tsx";
 import { ReplyChart, ShownComputers } from "./ReplyVisuals.tsx";
+import { ReplyDiagram } from "./ReplyDiagram.tsx";
 import { chatModelOf, modelName, vendorOf } from "../chatModel.ts";
 import type { ChatModel } from "../chatModel.ts";
 import { effortLabels } from "../ownModel.ts";
@@ -294,10 +295,11 @@ export function MessageRow({ thread, index, place, speaker, needle, readOnly, bu
       {/* One bad stored card shows its own notice instead of blanking the chat and the app (2026-11-20). */}
       <CardBoundary>
       {/* The visual first, then the answers to tap: the next steps come after what they're about (D90). */}
-      {(message.display?.computers || message.display?.chart) && (
+      {(message.display?.computers || message.display?.chart || message.display?.diagram) && (
         <div className="message-shown" inert={readOnly || undefined}>
           {message.display.computers && <ShownComputers names={message.display.computers} />}
           {message.display.chart && <ReplyChart chart={message.display.chart} />}
+          {message.display.diagram && <ReplyDiagram diagram={message.display.diagram} today={today} />}
         </div>
       )}
       {(message.display?.blocks || message.display?.taskIds) && <ShownItems display={message.display!} readOnly={readOnly} />}

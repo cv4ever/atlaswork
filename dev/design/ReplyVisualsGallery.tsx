@@ -1,7 +1,11 @@
-// What a reply draws from numbers (agents-design D90), at the chat's width: the computers' live cards on sample
-// reports, and one chart of each kind with its limit, mark and pick, in every level the data's own limits give.
+// What a reply draws (agents-design D90, D91), at the chat's width: the computers' live cards on sample reports, one
+// chart of each kind with its limit, mark and pick, in every level the data's own limits give, and each diagram: the
+// demo's cooking project as a plan, live, steps with a fork and a timeline around the pinned day.
 import { ComputerCards, ReplyChart } from "../../src/chat/ReplyVisuals.tsx";
-import type { Chart } from "../../src/model.ts";
+import { ReplyDiagram } from "../../src/chat/ReplyDiagram.tsx";
+import { useView } from "../../src/appContext.ts";
+import { addDays } from "../../src/dates.ts";
+import type { Chart, Diagram } from "../../src/model.ts";
 
 const GB = 1024 ** 3;
 const now = Date.parse("2026-12-06T12:00:00Z");
@@ -27,10 +31,20 @@ const charts: Chart[] = [
 ];
 
 export default function ReplyVisualsGallery() {
+  const today = useView((view) => view.today);
+  const diagrams: Diagram[] = [
+    { kind: "plan", place: "demo-cooking" },
+    { kind: "steps", title: "Renew a passport", steps: [{ title: "Book an appointment online", note: "About 3 weeks out" },
+      { title: "Check your ID card", fork: [{ label: "Valid", then: "Go straight to step 3" }, { label: "Expired", then: "Renew it at the same visit" }] },
+      { title: "Bring the old passport and a photo" }, { title: "Pay the fee", note: "€65, or €85 urgent" }, { title: "Collect it", note: "About 5 working days later" }] },
+    { kind: "timeline", title: "Lisbon trip", events: [{ day: addDays(today, -3), title: "Book flights" }, { day: addDays(today, 6), title: "Fly out", note: "TP 1234, 07:40" },
+      { day: addDays(today, 9), title: "Museum day" }, { day: addDays(today, 13), title: "Fly back" }] },
+  ];
   return (
     <div className="ds-visuals">
       <div className="message-shown"><ComputerCards computers={computers} now={now} /></div>
       {charts.map((chart) => <div key={chart.kind} className="message-shown"><ReplyChart chart={chart} /></div>)}
+      {diagrams.map((diagram) => <div key={diagram.kind} className="message-shown"><ReplyDiagram diagram={diagram} today={today} /></div>)}
     </div>
   );
 }

@@ -303,6 +303,7 @@ Earthy and low-chroma, with saturation reserved for domain hues, an agent waitin
 - **Reply visuals** (agents-design D90): a computer's live card wears `kind-tracker`'s band and a chart `kind-countdown-alt`'s (sky), whose line and points it also draws.
   A value's level comes from the data's own limit: sage fine, ochre tight, clay past it, the words mixed into ink as a widget's are; the agent never picks a colour.
   A limit ticks each bar in ink and is named once under them, crosses a line chart as a dashed `line-field` rule, and a meter's mark is an ink rule; a table's pick is a forest tint with a tick.
+  A diagram (D91) wears `kind-habit`'s band (leaf): a plan or timeline is a rail of marks with today as a dashed sun rule, done steps struck and forest-filled, late ones clay; steps are forest-soft numbers, a fork two or three bordered answers side by side.
 - **Model makers** (`vendor-*`): the marks of the companies whose models answer (Claude, Gemini, DeepSeek, Mistral, Llama; OpenAI's mark takes the ink), in each maker's own colour deepened to 3:1 on the panel and lifted in the dark theme (agents-design D82).
   Only on the mark itself, never on words or fills.
 

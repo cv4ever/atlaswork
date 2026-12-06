@@ -356,9 +356,19 @@ export type Ask = { id: string; to: string; question: string; then?: string; sta
  * `calendar` is the Google Calendar rung the agent asked you for (D83), which the card under the reply grants.
  * `computers` names the account's computers whose live card the reply shows (D90), drawn from their own reports; `chart`
  * is numbers the agent found elsewhere (the web, a file, a sum), which the app draws as bars, a meter, a line or a table.
+ * `diagram` is a shape the app draws (D91): a project's plan from its own tasks, live, or steps or dated events the
+ * agent gives.
  */
 export type Display = { choices?: string[]; about?: Record<string, ChoiceAbout>; recommended?: string; picked?: string;
-  blocks?: { place: string; id: string }[]; taskIds?: string[]; calendar?: CalendarLevel; computers?: string[]; chart?: Chart };
+  blocks?: { place: string; id: string }[]; taskIds?: string[]; calendar?: CalendarLevel; computers?: string[]; chart?: Chart; diagram?: Diagram };
+/**
+ * A diagram a reply shows (agents-design D91). `plan` is one of the agent's projects by its Home key, drawn from its
+ * tasks as they are now; `steps` are things to do in order, a step's `fork` the two or three ways it can go; `timeline`
+ * is dated events (YYYY-MM-DD), drawn in date order around today.
+ */
+export type Diagram = { kind: "plan"; place: string }
+  | { kind: "steps"; title: string; steps: { title: string; note?: string; fork?: { label: string; then: string }[] }[] }
+  | { kind: "timeline"; title: string; events: { day: string; title: string; note?: string }[] };
 /**
  * A chart a reply shows (agents-design D90). `items` are its bars, its points in order, the meter's one value, or a
  * table's rows (`cells` after the label, under `columns`). `limit` is a line from the data or the person's words (a

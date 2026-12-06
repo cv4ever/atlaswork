@@ -122,10 +122,13 @@ function shownLine(data: WorkspaceData, display: Display | undefined) {
     return block ? [`${block.title || widgetKinds[block.type].label} (${block.type}, ${placeName(data, place)})`] : [];
   });
   const tasks = (display.taskIds ?? []).flatMap((id) => data.tasks.find((task) => task.id === id)?.title ?? []);
-  const chart = display.chart, unit = chart?.unit ? ` ${chart.unit}` : "";
+  const chart = display.chart, unit = chart?.unit ? ` ${chart.unit}` : "", diagram = display.diagram;
   const parts = [widgets.length && `showed ${widgets.join("; ")}`, tasks.length && `showed tasks: ${tasks.join("; ")}`,
     display.computers?.length && `showed the computers card for ${display.computers.join(", ")}`,
     chart && `showed a ${chart.kind} chart, “${chart.title}”: ${chart.items.map((item) => item.value === undefined ? item.label : `${item.label} ${item.value}${unit}`).join("; ")}`,
+    diagram?.kind === "plan" && `showed the plan of ${placeName(data, diagram.place)}`,
+    diagram?.kind === "steps" && `showed steps, “${diagram.title}”: ${diagram.steps.map((step, index) => `${index + 1}. ${step.title}`).join("; ")}`,
+    diagram?.kind === "timeline" && `showed a timeline, “${diagram.title}”: ${diagram.events.map((event) => `${event.day} ${event.title}`).join("; ")}`,
     display.choices?.length && `offered answers: ${display.choices.join(" / ")}${display.picked ? `; the person tapped “${display.picked}”` : ""}`,
     display.calendar && `asked to use their Google Calendar (${display.calendar})`].filter(Boolean);
   return parts.length ? `\n[In this reply you ${parts.join("; ")}.]` : "";

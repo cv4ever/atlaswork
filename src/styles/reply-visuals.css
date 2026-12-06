@@ -4,6 +4,7 @@
 .visual-card { margin: 0; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--panel); overflow: hidden; }
 .visual-card[data-kind="computer"] { --visual-kind: var(--kind-tracker); }
 .visual-card[data-kind="chart"] { --visual-kind: var(--kind-countdown-alt); }
+.visual-card[data-kind="diagram"] { --visual-kind: var(--kind-habit); }
 .visual-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: color-mix(in oklab, var(--visual-kind) 12%, var(--panel));
   font-size: var(--text-sm); color: var(--ink); }
 .visual-head > svg { flex: none; color: color-mix(in oklab, var(--visual-kind) 70%, var(--ink)); }
@@ -72,6 +73,43 @@
 .visual-table tr[data-best] td:first-child { padding-left: 8px; border-radius: var(--radius-small) 0 0 var(--radius-small); font-weight: 600; }
 .visual-table tr[data-best] td:last-child { border-radius: 0 var(--radius-small) var(--radius-small) 0; }
 .visual-table td > svg { margin-right: 4px; vertical-align: -1px; color: var(--accent-ink); }
+
+/* Diagrams (agents-design D91, src/chat/ReplyDiagram.tsx). A plan or timeline: a rail with a mark per step, today a
+   sun-coloured rule between the steps behind and ahead; done steps struck, late ones clay. */
+.visual-timeline { position: relative; display: grid; margin: 0; padding: 0 0 0 4px; list-style: none; }
+.visual-timeline::before { content: ""; position: absolute; left: 12px; top: 12px; bottom: 12px; border-left: 2px solid var(--line); }
+.visual-timeline > li { position: relative; display: grid; grid-template-columns: 18px 1fr auto; align-items: start; gap: 2px 10px; padding: 6px 0;
+  font-size: var(--text-sm); }
+.visual-timeline > li[data-now] { margin-top: 18px; }
+.visual-timeline > li[data-now]::before { content: "Today"; position: absolute; left: 24px; right: 0; top: -12px; padding-right: 4px; border-top: 1px dashed var(--sun);
+  font-size: var(--text-2xs); font-weight: 600; line-height: 0; color: color-mix(in oklab, var(--sun) 55%, var(--ink)); text-align: right; }
+.visual-tick-box, .visual-dot-mark { position: relative; display: grid; place-items: center; width: 18px; height: 18px; margin-top: 1px; border: 2px solid var(--line-field);
+  border-radius: 50%; background: var(--panel); color: var(--on-accent); }
+.visual-tick-box { cursor: pointer; }
+.visual-tick-box:hover { border-color: var(--accent); }
+.visual-dot-mark { justify-self: center; width: 12px; height: 12px; margin-top: 4px; }
+.visual-timeline > li[data-state="done"] .visual-tick-box, .visual-timeline > li[data-state="past"] .visual-dot-mark { border-color: var(--accent); background: var(--accent); }
+.visual-timeline > li[data-state="late"] .visual-tick-box { border-color: var(--clay); }
+.visual-step-title { min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; line-height: 1.45; }
+button.visual-step-title { cursor: pointer; }
+button.visual-step-title:hover { color: var(--accent-ink); }
+.visual-step-title small { display: block; font-size: var(--text-xs); color: var(--muted); }
+.visual-timeline > li[data-state="done"] .visual-step-title { color: var(--muted); text-decoration: line-through; }
+.visual-timeline > li[data-state="past"] .visual-step-title { color: var(--secondary); }
+.visual-when { padding: 2px 6px; border-radius: var(--radius-xs); background: var(--accent-soft); color: var(--accent-ink); font-size: var(--text-2xs); font-weight: 500; white-space: nowrap; }
+.visual-timeline > li[data-state="late"] .visual-when { background: color-mix(in oklab, var(--clay) 16%, var(--panel)); color: var(--clay-ink); }
+.visual-timeline > li:is([data-state="done"], [data-state="past"]) .visual-when { background: none; color: var(--muted); }
+.visual-foot .text-button { color: var(--accent-ink); }
+
+/* Steps: numbered, a fork as two or three short answers side by side. */
+.visual-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.visual-steps > li { counter-increment: step; display: grid; grid-template-columns: 22px 1fr; gap: 6px 10px; font-size: var(--text-sm); line-height: 1.45; }
+.visual-steps > li::before { content: counter(step); display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-soft);
+  color: var(--accent-ink); font-size: var(--text-xs); font-weight: 600; }
+.visual-steps small { display: block; font-size: var(--text-xs); color: var(--muted); }
+.visual-fork { grid-column: 2; display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; }
+.visual-fork > div { padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius-control); font-size: var(--text-xs); color: var(--secondary); line-height: 1.4; }
+.visual-fork b { display: block; font-size: var(--text-2xs); font-weight: 600; color: var(--muted); }
 
 @media (prefers-reduced-motion: reduce) {
   .visual-bar > span { transition: none; }
