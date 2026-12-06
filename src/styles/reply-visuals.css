@@ -111,6 +111,31 @@ button.visual-step-title:hover { color: var(--accent-ink); }
 .visual-fork > div { padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius-control); font-size: var(--text-xs); color: var(--secondary); line-height: 1.4; }
 .visual-fork b { display: block; font-size: var(--text-2xs); font-weight: 600; color: var(--muted); }
 
+/* A day's plan in its proposal card (agents-design D92, src/chat/DayPlan.tsx): the hours down the left, what the plan
+   puts in them in forest, dashed until applied, beside what already holds them; today's hour a sun rule. */
+.day-plan { margin: 4px 0 10px; }
+.day-plan-hours { position: relative; margin-left: 40px; border-left: 1px solid var(--line); }
+.day-plan-hours > span { position: absolute; left: -40px; width: calc(100% + 40px); padding-top: 2px; border-top: 1px solid var(--line); font-size: var(--text-2xs);
+  line-height: 1; color: var(--muted); }
+.day-plan-now { position: absolute; left: -4px; right: 0; border-top: 2px solid var(--sun); }
+.day-plan-block { position: absolute; left: 6px; right: 0; display: flex; flex-direction: column; justify-content: center; padding: 0 8px; overflow: hidden;
+  border: 1px solid transparent; border-radius: var(--radius-small); font-size: var(--text-xs); line-height: 1.25; }
+.day-plan-block[data-lane="0"] { right: 50%; }
+.day-plan-block[data-lane="1"] { left: calc(50% + 4px); }
+.day-plan-block b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.day-plan-block small { font-size: var(--text-2xs); opacity: 0.8; }
+.day-plan-block[data-kind="plan"] { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 16%, var(--panel)); color: var(--accent-ink); }
+.day-plan-block[data-kind="plan"][data-pending] { border-style: dashed; background: color-mix(in oklab, var(--accent) 8%, var(--panel)); }
+.day-plan-block[data-kind="task"] { border-color: var(--line); background: var(--recessed); color: var(--secondary); }
+.day-plan-block[data-kind="event"] { border-color: color-mix(in oklab, var(--kind-countdown-alt) 35%, var(--panel));
+  background: color-mix(in oklab, var(--kind-countdown-alt) 12%, var(--panel)); color: color-mix(in oklab, var(--kind-countdown-alt) 55%, var(--ink)); }
+.day-plan-key { display: flex; gap: 12px; margin: 8px 0 0 40px; font-size: var(--text-2xs); color: var(--muted); }
+.day-plan-key span::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: var(--radius-hair); vertical-align: -1px; }
+.day-plan-key [data-kind="plan"]::before { border: 1px solid var(--accent); background: color-mix(in oklab, var(--accent) 16%, var(--panel)); }
+.day-plan-key [data-kind="plan"][data-pending]::before { border-style: dashed; background: none; }
+.day-plan-key [data-kind="task"]::before { background: var(--line-strong); }
+.day-plan-key [data-kind="event"]::before { background: var(--kind-countdown-alt); }
+
 @media (prefers-reduced-motion: reduce) {
   .visual-bar > span { transition: none; }
 }

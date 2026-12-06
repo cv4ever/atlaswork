@@ -304,6 +304,7 @@ Earthy and low-chroma, with saturation reserved for domain hues, an agent waitin
   A value's level comes from the data's own limit: sage fine, ochre tight, clay past it, the words mixed into ink as a widget's are; the agent never picks a colour.
   A limit ticks each bar in ink and is named once under them, crosses a line chart as a dashed `line-field` rule, and a meter's mark is an ink rule; a table's pick is a forest tint with a tick.
   A diagram (D91) wears `kind-habit`'s band (leaf): a plan or timeline is a rail of marks with today as a dashed sun rule, done steps struck and forest-filled, late ones clay; steps are forest-soft numbers, a fork two or three bordered answers side by side.
+  A day's plan (D92) is hours down the left: the plan's tasks forest, dashed until applied, what's already there recessed, calendar events sky, the hour now a sun rule.
 - **Model makers** (`vendor-*`): the marks of the companies whose models answer (Claude, Gemini, DeepSeek, Mistral, Llama; OpenAI's mark takes the ink), in each maker's own colour deepened to 3:1 on the panel and lifted in the dark theme (agents-design D82).
   Only on the mark itself, never on words or fills.
 

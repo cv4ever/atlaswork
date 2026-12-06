@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { Brief } from "../brief.ts";
 import type { Agent, Project, Task, Thread, WorkspaceData } from "../model.ts";
 import { placeTasks, moveTasksToDay } from "../workspace/tasks.ts";
-import { atlasLineOf, busySpans, crewStepsOf, freeSlots, nextUpOf, planOf, placeSteps, proposalStepsOf, ribbonLanes, takeSlot, todayDayOf } from "./day.ts";
+import { atlasLineOf, busySpans, crewStepsOf, dayPlanOf, freeSlots, nextUpOf, planOf, placeSteps, proposalStepsOf, ribbonLanes, takeSlot, todayDayOf } from "./day.ts";
 import type { TodayBrief } from "./derive.ts";
 
 const day = "2026-11-22";
@@ -119,4 +119,14 @@ test("marks on the phone's ribbon take a second lane when they'd touch, and shar
   assert.deepEqual(ribbonLanes([450, 840, 870, 900, 930, 1080], 45), [0, 0, 1, 0, 1, 0], "half an hour apart, they alternate");
   assert.deepEqual(ribbonLanes([600, 610, 620], 45), [0, 1, 0], "a third in a crowd goes back to the lane left longest ago");
   assert.deepEqual(ribbonLanes([], 45), []);
+});
+
+test("a proposal draws as a day only when every change puts a task at a time on one same day (D92)", () => {
+  const at = (taskId: string, to: string, time?: string) => ({ kind: "reschedule" as const, taskId, title: taskId, from: "", to, ...time && { at: time } });
+  assert.deepEqual(dayPlanOf([at("a", "2026-12-12", "09:00"), at("b", "2026-12-12", "14:30")])?.map((change) => change.taskId), ["a", "b"]);
+  assert.equal(dayPlanOf([at("a", "2026-12-12", "09:00"), at("b", "2026-12-13", "10:00")]), undefined, "two days");
+  assert.equal(dayPlanOf([at("a", "2026-12-12", "09:00"), at("b", "2026-12-12")]), undefined, "one without a time");
+  assert.equal(dayPlanOf([at("a", "2026-12-12", "morning")]), undefined, "a part of the day isn't a time");
+  assert.equal(dayPlanOf([at("a", "2026-12-12", "09:00"), { kind: "complete", taskId: "c", title: "c" }]), undefined, "mixed with another kind");
+  assert.equal(dayPlanOf([]), undefined);
 });

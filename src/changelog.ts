@@ -13,6 +13,7 @@ export const changelog: Release[] = [
       "When an answer rests on numbers from the web or a file, the agent draws them as bars, a meter, a line or a table, marks your budget or goal, and says in a sentence what they mean.",
       "Ask how a project is going and the agent draws its plan: your tasks in date order, today marked, late ones in clay. Tick a step there to finish it.",
       "How-to answers come as numbered steps, with the choice drawn where it depends on an answer; dates that aren't tasks yet come as a timeline.",
+      "When an agent plans your day, its card draws the day: the hours with what it suggests, dashed until you apply it, beside what's already there.",
       "Next steps to tap now come under the chart they're about.",
     ],
   },

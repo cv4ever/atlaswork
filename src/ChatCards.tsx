@@ -27,6 +27,8 @@ import { fileNameOf, tidyTarget, windowsPath } from "../supabase/functions/agent
 import { desktop } from "./desktop.ts";
 import { chains, onAllowList } from "./running.ts";
 import { Emblem } from "./Emblem.tsx";
+import { DayPlan } from "./chat/DayPlan.tsx";
+import { dayPlanOf } from "./today/day.ts";
 
 /** A count in words, the way a card's heading says it ("1 change", "3 tasks"). */
 const plural = (count: number, word: string) => `${count} ${count === 1 ? word : `${word}s`}`;
@@ -213,6 +215,7 @@ export function ProposalCard({ proposal, onOpenNote, openProject, onProposal, pl
   const setUp = (change: { from: Block[] | null; to: Block[] }) =>
     change.to.filter((block) => keepsData(block) && !change.from?.some((item) => item.id === block.id));
   const pending = proposal.status === "pending";
+  const dayPlan = dayPlanOf(proposal.changes);
   const firsts = made.length > 0 && proposal.items.every((task) => made.some((project) => project.id === task.projectId));
   // A domain Atlas plants (D61), and who looks after it (D51): its own row, before a project made with it.
   const plant = proposal.plant && <li className="proposal-planted" style={{ "--hue": proposal.plant.domain.hue } as CSSProperties}>
@@ -234,7 +237,9 @@ export function ProposalCard({ proposal, onOpenNote, openProject, onProposal, pl
           {proposal.changes ? pending ? "Suggested changes" : "Changes" : pending ? "Proposed tasks" : "Tasks"}</span>
         <span>{plural(count, proposal.changes ? "change" : "task")}</span>
       </div>}
-      {proposal.changes ? (
+      {proposal.changes ? (<>
+        {/* One day's plan draws as the day first (D92), the changes with their reasons under it. */}
+        {dayPlan && <DayPlan changes={dayPlan} pending={pending} />}
         <ol className="proposal-changes">{proposal.changes.map((change) => (
           <li key={change.kind === "archive" || change.kind === "rehome" ? change.projectId : change.kind === "page" ? change.place : change.taskId} data-kind={change.kind}>{icons[change.kind]}
             {change.kind === "complete" ? <>Tick off “{change.title}”</>
@@ -249,7 +254,7 @@ export function ProposalCard({ proposal, onOpenNote, openProject, onProposal, pl
               : <>Archive “{change.title}”, quiet for {change.quietDays} days</>}
           </li>
         ))}</ol>
-      ) : <>
+      </>) : <>
         {!made.length && proposal.items.length > 0 && <ol>{proposal.items.map((task) => (
           <li key={task.id}>{task.title}
             {(spread || task.due) && <small className="proposal-where">{[spread && where(task), task.due && `due ${date(task.due)}`].filter(Boolean).join(" · ")}</small>}

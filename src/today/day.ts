@@ -26,6 +26,13 @@ export const lengthOf = (task: Pick<Task, "length">) => task.length && task.leng
 /** A calendar event on today's line (agents-design D75, from the D74 connector): minutes past midnight on your clock. */
 export type DayEvent = { title: string; from: number; to: number; allDay: boolean; busy: boolean };
 
+export type Reschedule = Extract<ReviewChange, { kind: "reschedule" }>;
+/** The changes when they are one day's plan (`plan_day`, D92): every one a time on the same day; else undefined. */
+export const dayPlanOf = (changes: ReviewChange[] | undefined) => {
+  const times = (changes ?? []).filter((change): change is Reschedule => change.kind === "reschedule" && minuteOf(change.at) !== null);
+  return times.length > 0 && times.length === changes!.length && times.every((change) => change.to === times[0].to) ? times : undefined;
+};
+
 export const isPart = (at: string | undefined): at is DayPart => at === "morning" || at === "afternoon" || at === "evening";
 /** "16:30" as 990; anything else null. */
 export const minuteOf = (at: string | undefined) => isClock(at) ? Number(at.slice(0, 2)) * 60 + Number(at.slice(3)) : null;
