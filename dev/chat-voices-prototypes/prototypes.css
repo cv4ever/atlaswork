@@ -262,3 +262,50 @@ textarea::placeholder { color: var(--muted); }
 @keyframes unfurl { from { opacity: 0; scale: 0.15; } }
 @keyframes dot { 0%, 100% { translate: 0 0; opacity: 0.5; } 40% { translate: 0 -3px; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- Extras on W1 + V1 ---------- */
+.frames.trio { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.frames.trio figure:last-child { grid-column: 1 / -1; }
+.trio .app.narrow { width: 100%; }
+.trio .app.narrow.short { height: 600px; }
+.app.short { height: 440px; }
+
+/* X2: times on the turn you point at (and all of them without X2). */
+.times-always .t1 time, .t1.hover time { opacity: 1; }
+
+/* X3: your face opens your picture. */
+.me-slot { position: relative; flex: none; display: block; }
+button.face.me { border: 0; cursor: pointer; transition: box-shadow var(--motion-quick) var(--ease-settle); }
+button.face.me:hover, button.face.me:focus-visible { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--clay); outline: none; }
+.face.me.none { background: transparent; border: 1.5px dashed var(--line-field); color: var(--muted); }
+button.face.me.none:hover { box-shadow: none; border-color: var(--clay-ink); color: var(--clay-ink); }
+.face.me.big-me { width: 36px; height: 36px; }
+.me-menu { position: absolute; right: calc(100% + 8px); top: 0; z-index: 5; width: 240px; padding: 6px; display: grid; gap: 2px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-control); box-shadow: var(--shadow-lift); animation: from-right var(--motion-settle) var(--ease-settle); transform-origin: top right; }
+.me-head { display: flex; align-items: center; gap: 10px; padding: 6px 8px 10px; margin-bottom: 2px; border-bottom: 1px solid var(--line); font-size: var(--text-sm); }
+.me-head b { font-weight: 600; display: block; }
+.me-head small { display: block; font-size: var(--text-xs); color: var(--muted); }
+.me-menu button { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: var(--radius-md); font-size: var(--text-sm); color: var(--ink); text-align: left; }
+.me-menu button:hover { background: var(--recessed); }
+.under { display: inline-flex; align-items: center; gap: 12px; }
+.me-hint { display: inline-flex; align-items: center; gap: 5px; font-size: var(--text-xs); font-weight: 500; color: var(--clay-ink); padding: 2px 6px; border-radius: var(--radius-small); }
+.me-hint:hover { background: var(--recessed); }
+
+/* X1: Atlas's face arrives under your message and nods. */
+.seen.arriving .face { translate: 0 -22px; rotate: -14deg; }
+.seen.arriving span { opacity: 0.35; }
+.seen.arrive .face { animation: arrive var(--motion-flourish) var(--ease-spring); }
+.seen.arrive span { animation: fade-in var(--motion-settle) var(--ease-settle) 380ms both; }
+@keyframes arrive { 0% { translate: 0 -40px; opacity: 0; } 55% { translate: 0 0; opacity: 1; rotate: 0deg; } 75% { rotate: 14deg; } 100% { rotate: 0deg; } }
+@keyframes fade-in { from { opacity: 0; } }
+
+/* X4: the earlier conversation, as today's rule or as a tab hanging from the header. */
+.prev-rule { display: flex; align-items: center; gap: 12px; font-size: var(--text-sm); color: var(--muted); }
+.prev-rule::before, .prev-rule::after { content: ""; flex: 1; height: 1px; background: var(--line-strong); }
+.prev-rule span { display: inline-flex; align-items: center; gap: 6px; }
+.prev-rule b { color: var(--secondary); font-weight: 600; }
+.prev-tab { position: sticky; top: 0; z-index: 2; align-self: center; margin-top: -20px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 6px;
+  font-size: var(--text-xs); color: var(--muted); background: var(--sidebar); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--radius-base) var(--radius-base);
+  transition: translate var(--motion-quick) var(--ease-settle), color var(--motion-quick) var(--ease-settle); }
+.prev-tab b { font-weight: 500; color: var(--secondary); }
+.prev-tab:hover { translate: 0 2px; color: var(--ink); }

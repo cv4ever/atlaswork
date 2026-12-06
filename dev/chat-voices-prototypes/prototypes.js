@@ -17,13 +17,19 @@ const replies = ["Noted. I'll fold that into tonight's plan.", "Got it. That's o
 const icon = (name, cls = "") => `<svg class="icon ${cls}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 const esc = (text) => text.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
 const clock = () => new Date().toTimeString().slice(0, 5);
-const me = (cls = "") => `<span class="face me ${cls}" role="img" aria-label="You, Carlos">C</span>`;
+/** Your face: your initial on your colour (X3 opens a menu from it), or a dashed ring while you have no picture. */
+const me = (st = {}, cls = "") => st.meMode === "none"
+  ? `<button type="button" class="face me none ${cls}" data-me aria-label="Add your picture">${icon("user", "s14")}</button>`
+  : st.x === "x3" ? `<button type="button" class="face me ${cls}" data-me aria-label="You, Carlos: your picture">C</button>`
+  : `<span class="face me ${cls}" role="img" aria-label="You, Carlos">C</span>`;
 const atlasFace = (cls = "") => `<img class="face sq ${cls}" src="${ATLAS}" alt="Atlas" />`;
 
 /** Each frame's state: which welcome and voice it shows, how wide, and its conversation. */
 const frames = [];
 function makeState(spec) {
-  return { ...spec, written: spec.written ?? true, messages: seedMessages(), nextId: 10, fresh: 0, typing: false, picked: "", other: false, noteOpen: false, duck: false, replyIndex: 0 };
+  const messages = spec.slice ? seedMessages().slice(...spec.slice) : seedMessages();
+  return { ...spec, written: spec.written ?? true, messages, nextId: 10, fresh: 0, typing: spec.pose === "seen", picked: "", other: false, noteOpen: false, duck: false, replyIndex: 0,
+    menu: spec.menu ?? false, arrive: false };
 }
 
 /* ---------- Welcome ---------- */
@@ -87,26 +93,69 @@ const seenAfter = (st, turn) => {
   return turn.items.includes(lastYou) && (st.typing || st.messages.at(-1).who === "atlas");
 };
 
+/** X3: what your face opens. */
+const meMenu = () => `
+  <span class="me-menu" role="menu">
+    <span class="me-head"><span class="face me big-me">C</span><span><b>Carlos</b><small>Your picture marks your messages</small></span></span>
+    <button type="button" role="menuitem">${icon("square-pen", "s14")}Change picture</button>
+    <button type="button" role="menuitem">${icon("user", "s14")}Open your profile</button>
+  </span>`;
+
+/** X4: the earlier conversation, as today's full-width rule or as a tab hanging from the header. */
+function previous(st) {
+  if (st.prev === "rule") return `<div class="prev-rule"><span>${icon("chevron-up", "s14")}Previous: <b>How's it going?</b> · 14:42</span></div>`;
+  if (st.prev === "tab") return `<button type="button" class="prev-tab">${icon("chevron-up", "s14")}<span>Previous</span><b>How's it going?</b><small>14:42</small></button>`;
+  return "";
+}
+
+/** The extras' frames: each pair or storyboard shows one extra on W1 and V1. */
+const extras = {
+  x1: [
+    { slice: [1, 4], pose: "sent", narrow: true, short: true, caption: "<b>1 · You send.</b> No one has it yet." },
+    { slice: [1, 4], pose: "arriving", narrow: true, short: true, caption: "<b>2 · Atlas's face drops</b> from his last turn and nods once." },
+    { slice: [1, 4], pose: "seen", narrow: true, short: true, caption: "<b>3 · Seen,</b> while he writes." },
+    { caption: "<b>Live:</b> type a message and press Enter to watch Atlas's face arrive under it." },
+  ],
+  x2: [
+    { slice: [0, 4], times: "always", short: true, caption: "<b>Without X2:</b> every turn shows its time." },
+    { slice: [0, 4], hoverTurn: 1, short: true, caption: "<b>With X2:</b> only the turn you point at shows its time (here Atlas's reply). Live: point at any turn." },
+  ],
+  x3: [
+    { menu: true, short: true, caption: "<b>Click your face:</b> change your picture or open your profile. Live: click any of your faces." },
+    { meMode: "none", short: true, caption: "<b>No picture yet:</b> a dashed ring, and once, after your first send, a hint." },
+  ],
+  x4: [
+    { slice: [0, 2], prev: "rule", short: true, caption: "<b>Today:</b> Previous is a rule across the whole transcript." },
+    { slice: [0, 2], prev: "tab", short: true, caption: "<b>With X4:</b> a small tab hanging from the header; the day is the first divider." },
+  ],
+};
+
 const voices = {
   v1(st) {
-    return turnsOf(st.messages).map((turn) => {
+    const lastYou = turnsOf(st.messages).findLastIndex((turn) => turn.who === "you");
+    return turnsOf(st.messages).map((turn, i) => {
       const first = turn.items[0];
+      const hover = st.hoverTurn === i ? " hover" : "";
       if (turn.who === "atlas") return `
-        <div class="t1 atlas">
+        <div class="t1 atlas${hover}">
           ${atlasFace(st.nod === first.id ? "nod" : "")}
           <div class="stack">
             <div class="line"><b>Atlas</b>${first.model ? `<span class="stamp">on ${first.model}</span>` : ""}<time>${first.t}</time></div>
             ${turn.items.map((m) => bubble(st, m) + answers(st, m)).join("")}
           </div>
         </div>`;
+      const seen = st.pose ? st.pose !== "sent" && i === lastYou : seenAfter(st, turn);
+      const pose = st.pose === "arriving" ? " arriving" : st.arrive ? " arrive" : "";
       return `
-        <div class="t1 you">
+        <div class="t1 you${hover}">
           <div class="stack">
             <div class="line"><time>${first.t}</time></div>
             ${turn.items.map((m) => bubble(st, m)).join("")}
-            ${seenAfter(st, turn) ? `<span class="seen">${atlasFace("tiny")}Seen</span>` : ""}
+            ${seen || (st.meMode === "none" && i === lastYou) ? `<span class="under">
+              ${st.meMode === "none" && i === lastYou ? `<button type="button" class="me-hint" data-me>${icon("user", "s12")}Add your picture</button>` : ""}
+              ${seen ? `<span class="seen${pose}">${atlasFace("tiny")}<span>Seen</span></span>` : ""}</span>` : ""}
           </div>
-          ${me()}
+          <span class="me-slot">${me(st)}${st.menu && i === lastYou ? meMenu() : ""}</span>
         </div>`;
     }).join("");
   },
@@ -181,12 +230,12 @@ function frameHTML(st) {
         ${count ? `<button type="button" class="new">${icon("square-pen")}New</button>` : ""}
         <button type="button" class="ib" aria-label="About Atlas">${icon("info")}</button></span>
     </header>`;
-  const body = st.written ? `<div class="day">Today</div>${voices[st.v](st)}${typing(st)}` : "";
+  const body = st.written ? `${previous(st)}<div class="day">Today</div>${voices[st.v](st)}${typing(st)}` : "";
   const placeholder = st.written ? "Reply to Atlas" : st.w === "w3" ? "A few lines is plenty. I'll sort them into tasks you approve." : "Tell Atlas what's on your plate…";
   const peek = st.w === "w3" && !st.written ? `
     <div class="peek${st.duck ? " duck" : ""}">${atlasFace()}<p class="peek-say">Hi Carlos! What's on your plate this week?</p></div>` : "";
   return `
-    <div class="app ${st.v} ${st.w}${st.narrow ? " narrow" : ""}">
+    <div class="app ${st.v} ${st.w}${st.narrow ? " narrow" : ""}${st.short ? " short" : ""}${st.times === "always" ? " times-always" : ""}">
       ${head}
       <div class="transcript"><div class="flow">${welcome(st)}${body}</div></div>
       <form class="composer">
@@ -221,9 +270,11 @@ function say(st, text) {
     st.messages.push({ id, who: "you", t: clock(), text });
     st.fresh = id;
     st.typing = true;
+    st.arrive = st.x === "x1";
     render(st);
     setTimeout(() => {
       st.typing = false;
+      st.arrive = false;
       const reply = { id: st.nextId++, who: "atlas", t: clock(), text: replies[st.replyIndex++ % replies.length] };
       st.messages.push(reply);
       st.fresh = reply.id;
@@ -257,6 +308,7 @@ function wire(st) {
     else if (target.dataset.pick) { st.picked = target.dataset.pick; st.fresh = 0; render(st, { keepScroll: true }); }
     else if ("else" in target.dataset) { const box = st.el.querySelector("textarea"); box.focus(); box.placeholder = "Your own answer…"; }
     else if ("note" in target.dataset) { st.noteOpen = !st.noteOpen; render(st, { keepScroll: true }); }
+    else if ("me" in target.dataset) { st.menu = !st.menu; render(st, { keepScroll: true }); }
   });
 }
 
@@ -292,6 +344,7 @@ function mount(host, spec) {
 for (const host of document.querySelectorAll("[data-frame]")) {
   const key = host.dataset.frame;
   if (key.startsWith("w")) mount(host, { w: key, v: "v1", written: false, toggle: true });
+  else if (key.startsWith("x")) for (const spec of extras[key]) mount(host, { w: "w1", v: "v1", x: key, ...spec });
   else {
     mount(host, { w: "w1", v: key, caption: "<b>Chats page.</b> Type below and press Enter; tap an answer." });
     mount(host, { w: "w1", v: key, narrow: true, caption: "<b>Side panel,</b> 360px." });
