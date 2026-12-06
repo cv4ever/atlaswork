@@ -51,7 +51,7 @@ export async function checkPages(browser, origin) {
   try {
     url.search = new URLSearchParams({ fresh: "", today: new Date().toLocaleDateString("en-CA"), domain: "Everyday" }).toString();
     await tab.goto(url.href);
-    await until(() => !!document.querySelector(".project-ideas"), null, 60000);
+    await until(() => !!document.querySelector(".domain-garden"), null, 60000);
 
     // One header standard: every page's band spans the content, keeps to two rows, shows its whole title and keeps its
     // actions to the right of it. A page that goes back to a plain heading fails here.
@@ -77,7 +77,7 @@ export async function checkPages(browser, origin) {
       assert.ok(shape.actionsLeft >= shape.titleRight, `${view}: the actions sit right of the title`);
     }
     await tab.goto(url.href);
-    await until(() => !!document.querySelector(".project-ideas"), null, 60000);
+    await until(() => !!document.querySelector(".domain-garden"), null, 60000);
 
     // The domain page wears the two-row band, and the pencil after its name opens the domain's dialog (D38).
     let band = await masthead(".domain-masthead");
@@ -88,15 +88,11 @@ export async function checkPages(browser, origin) {
     await click("dialog[open] [aria-label='Close dialog']");
     await until(() => !document.querySelector("dialog[open]"));
 
-    // Everyday has three projects, so its ideas start folded to their heading, which opens them (D62).
-    assert.equal(await tab.evaluate(() => document.querySelector(".project-ideas-toggle")?.getAttribute("aria-expanded")), "false", "ideas fold once a domain has two projects");
-    await click(".project-ideas-toggle");
-    await until(() => !!document.querySelector(".project-idea-more"));
-
+    // Everyday's ideas wait in its agent's bubble beside the projects, never folded (D62, 2026-12-06).
     // Build the Everyday starter "Host a celebration" (countdown, Next up, checklist, tasks, resources): its idea on
     // the domain page opens the project dialog filled in, and Start builds it (agents-design D62).
-    await until(() => [...document.querySelectorAll(".project-idea")].some((button) => button.textContent.includes("Host a celebration")));
-    await tab.evaluate(() => [...document.querySelectorAll(".project-idea")].find((button) => button.textContent.includes("Host a celebration")).click());
+    await until(() => [...document.querySelectorAll(".garden-idea")].some((button) => button.textContent.includes("Host a celebration")));
+    await tab.evaluate(() => [...document.querySelectorAll(".garden-idea")].find((button) => button.textContent.includes("Host a celebration")).click());
     await until(() => !!document.querySelector(".project-form"));
     await tab.evaluate(() => document.querySelector(".project-form button[type=submit]").click());
     await until(() => !!document.querySelector(".project-masthead"));
