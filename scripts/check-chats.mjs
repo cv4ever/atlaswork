@@ -121,8 +121,8 @@ export async function checkChats(browser, origin) {
     await click('.chats-page .agent-header-actions [aria-label^="New conversation"]');
     // New shows only while there is a conversation to end, so a clear chat drops it rather than greying it out (D29).
     await until(() => !document.querySelector('.chats-page .agent-header-actions [aria-label^="New conversation"]')
-      && /^Previous:/.test(document.querySelector(".chats-page .chat-previous")?.textContent ?? ""));
-    // The Previous line names the folded conversation, so read the messages themselves.
+      && [...document.querySelectorAll(".chats-page .conversation-leaves .leaf:not(.now)")].some((leaf) => /Anything due\?/.test(leaf.textContent)));
+    // The leaves name the folded conversation (D94), so read the messages themselves.
     assert.doesNotMatch(await tab.evaluate(() => [...document.querySelectorAll(".chats-page .chat-message")].map((row) => row.textContent).join("\n")),
       /Anything due\?/, "New conversation clears the chat");
     // Starters suggest a first message only while the chat is empty and so is the box (D13).
@@ -164,12 +164,14 @@ export async function checkChats(browser, origin) {
     await until(() => /Now · /.test(document.querySelector(".conversation-list[data-open]")?.textContent ?? ""));
     await tab.press("Escape");
     await until(() => !document.querySelector(".conversation-list[data-open]"));
-    // The Previous line reads the folded conversation on its own; the reading bar takes the box's place until Back to now.
-    await click(".chats-page .chat-previous button");
+    // A leaf reads its conversation on its own as a big leaf with a gap where it hung; what came of it takes the box's place
+    // until Back to now (D94).
+    await tab.evaluate(() => [...document.querySelectorAll(".chats-page .conversation-leaves .leaf:not(.now)")].findLast((leaf) => /Anything due\?/.test(leaf.textContent)).click());
     await until(() => /Anything due\?/.test(document.querySelector(".chats-page .agent-transcript").textContent)
       && !/Budget check\?/.test(document.querySelector(".chats-page .agent-transcript").textContent)
-      && !!document.querySelector(".chats-page .reading-bar") && !document.querySelector(".chats-page textarea"));
-    await click(".chats-page .reading-bar .primary-button");
+      && !!document.querySelector(".chats-page .reading-leaf") && !!document.querySelector(".chats-page .leaf-gap")
+      && !!document.querySelector(".chats-page .reading-end") && !document.querySelector(".chats-page textarea"));
+    await click(".chats-page .reading-end .primary-button");
     await until(() => /Budget check\?/.test(document.querySelector(".chats-page .agent-transcript").textContent) && !!document.querySelector(".chats-page textarea"));
     await click(".context-meter");
     await until(() => document.querySelector("#context-meter")?.matches(":popover-open") && /Context windows/.test(document.querySelector("#context-meter").textContent));

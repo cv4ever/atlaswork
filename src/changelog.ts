@@ -21,7 +21,7 @@ export const changelog: Release[] = [
       "In chat, every reply shows its agent's face and name beside it, in a bubble of the agent's colour, and your messages show your picture. Click your face to change it.",
       "An empty chat opens with a short hello: Atlas asks what's on your plate this week. Once you write, the hello steps aside.",
       "Under your latest message, the agent who has it shows its face and \"Seen\".",
-      "After New conversation, the last one waits as a small Previous tab under the chat's title.",
+      "Your earlier conversations sit as calendar leaves under the chat's title, folded small until you point at them. Pick one and it tears out and opens as a page of its own, on older ruled paper, with what came of it and Back to now.",
     ],
   },
   {

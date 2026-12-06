@@ -67,18 +67,6 @@ button.agent-status:hover { color: var(--accent-ink); text-decoration: underline
 /* On one row what waits on you keeps its words; the count gives way first. */
 .agent-header[data-compact] .agent-meta { flex: 0 1 auto; min-width: 0; }
 .agent-header[data-compact] .agent-status { flex: none; max-width: 40%; }
-/* The conversation New conversation folded away, named, one step back (D93): a tab hanging from the header's lower
-   edge over the transcript, so the day is the first divider; a tap reads it on its own. */
-.chat-previous { position: relative; z-index: var(--layer-raised); height: 0; display: flex; justify-content: center; }
-.chat-previous > button { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 80%; height: 28px; padding: 0 12px;
-  border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--radius-base) var(--radius-base); background: var(--sidebar); box-shadow: var(--shadow-raised);
-  font-size: var(--text-xs); color: var(--secondary); transition: translate var(--motion-quick) var(--ease-settle), color var(--motion-quick) var(--ease-settle); }
-.chat-previous > button:hover { translate: 0 2px; color: var(--ink); }
-/* Under the tab the transcript starts lower and fades out further, so words never read through beside it. */
-.chat-previous + .agent-transcript { padding-top: 44px; mask-image: linear-gradient(to bottom, transparent 16px, var(--ink) 44px); }
-.chat-previous strong { min-width: 0; font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chat-previous small { flex: none; font-size: var(--text-xs); color: var(--muted); }
-.chat-previous small::before { content: "· "; }
 /* This chat's conversations: what came of each under its title, when on the right. */
 .chat-list.conversation-list { width: min(420px, calc(100vw - 32px)); max-height: min(560px, 72vh, var(--available-height)); }
 .conversation-list [role="menuitem"] strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -87,16 +75,6 @@ button.agent-status:hover { color: var(--accent-ink); text-decoration: underline
 .conversation-list small[data-tone="waiting"] { color: var(--ink); font-weight: 600; }
 .conversation-list .chat-list-group[data-waiting]::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--attention); vertical-align: 1px; }
 .conversation-new { font-weight: 600; }
-/* Reading an earlier conversation: the bar takes the message box's place, so nothing written lands in the wrong one. */
-.reading-bar { display: flex; align-items: center; gap: 10px; margin: 0 16px 16px; padding: 8px 8px 8px 12px; border-radius: var(--radius-card); background: var(--recessed);
-  font-size: var(--text-xs); color: var(--secondary); }
-.reading-bar > svg { flex: none; color: var(--muted); }
-.reading-bar > p { flex: 1; min-width: 0; margin: 0; }
-.reading-bar strong { color: var(--ink); font-weight: 600; }
-.reading-step { display: inline-flex; align-items: center; gap: 2px; flex: none; }
-.reading-step small { font-size: var(--text-xs); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.reading-step .icon-button:disabled { opacity: 0.4; }
-.reading-bar > .primary-button { flex: none; }
 @media (prefers-reduced-motion: reduce) {
   .agent-squiggle path { animation: none; stroke-dashoffset: 0; }
 }
@@ -747,3 +725,60 @@ img.vendor-mark { width: 12px; height: 12px; }
 /* Where an agent works (D86 slice 2): a dot per computer, filled while it's on. */
 .works-on-dot { flex: none; width: 8px; height: 8px; margin: 0 2px; border-radius: 50%; background: var(--line-strong); }
 .works-on-dot[data-on] { background: var(--accent); }
+
+/* A chat's earlier conversations as tear-off calendar leaves (D94, chat/Leaves.tsx). In the live chat they fold to a
+   row of stubs, weekday and day with Now lit at the end, that unfold over the transcript on a raised panel when pointed
+   at or tabbed into, as the top bar's domain bars do; while one is read the row stays open with a dashed gap where it hung. */
+.leaves-slot { position: relative; z-index: var(--layer-raised); flex: none; height: 40px; }
+.leaves-slot[data-open] { height: auto; }
+.conversation-leaves { position: absolute; inset: 0 0 auto; display: flex; gap: 8px; padding: 6px 20px; overflow-x: auto; scrollbar-width: thin;
+  background: var(--panel); border-bottom: 1px solid var(--line); transition: padding var(--motion-settle) var(--ease-settle), box-shadow var(--motion-settle) var(--ease-settle); }
+.leaves-slot[data-open] > .conversation-leaves { position: static; padding-block: 12px; }
+.agent-panel-embedded .conversation-leaves { padding-inline: max(20px, calc((100% - 860px) / 2)); }
+.leaf { flex: none; display: grid; justify-items: start; width: 64px; padding: 0; overflow: hidden; text-align: left; background: var(--panel);
+  border: 1px solid var(--line); border-radius: var(--radius-md); transition: width var(--motion-settle) var(--ease-settle), translate var(--motion-quick) var(--ease-settle); }
+.leaf-band { justify-self: stretch; padding: 2px 8px; font-size: var(--text-2xs); font-weight: 600; text-transform: uppercase; text-align: center;
+  color: var(--secondary); background: var(--recessed); white-space: nowrap; }
+.leaf > strong, .leaf > small, .leaf .leaf-month { display: none; }
+.leaf > strong { max-width: 100%; padding: 6px 10px 0; font-size: var(--text-sm); font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.leaf > small { max-width: 100%; padding: 0 10px 8px; font-size: var(--text-xs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.leaf.now .leaf-band { color: var(--on-accent); background: var(--accent); }
+.leaf:hover { translate: 0 -2px; }
+/* Unfolded: pointed at, tabbed into, or open while one is read. */
+.leaves-slot:not([data-open]) > .conversation-leaves:is(:hover, :focus-within) { padding-block: 12px; box-shadow: var(--shadow-drop); }
+:is(.leaves-slot[data-open], .conversation-leaves:hover, .conversation-leaves:focus-within) .leaf { width: 156px; }
+:is(.leaves-slot[data-open], .conversation-leaves:hover, .conversation-leaves:focus-within) .leaf-band { text-align: left; border-bottom: 1px dashed var(--line-strong); }
+:is(.leaves-slot[data-open], .conversation-leaves:hover, .conversation-leaves:focus-within) :is(.leaf > strong, .leaf > small) { display: block; }
+:is(.leaves-slot[data-open], .conversation-leaves:hover, .conversation-leaves:focus-within) .leaf-month { display: inline; }
+.leaf.now[aria-current] { rotate: -2deg; border-color: var(--accent); }
+.leaf-gap { flex: none; display: grid; place-items: center; width: 156px; border: 1.5px dashed var(--line-strong); border-radius: var(--radius-md);
+  font-size: var(--text-xs); color: var(--muted); }
+/* The one being read, as one big leaf: its date band, a dashed fold, then the older ruled paper the conversation sits on. */
+.reading-leaf { display: flex; flex-direction: column; min-height: 100%; overflow: hidden; border: 1px solid var(--line-strong); border-radius: var(--radius-md);
+  box-shadow: var(--shadow-raised); animation: leaf-torn var(--motion-flourish) var(--ease-spring); }
+@keyframes leaf-torn { from { opacity: 0; translate: 0 -32px; rotate: -3deg; scale: 0.96; } }
+.reading-band { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 16px; color: var(--accent-ink); background: var(--accent-soft);
+  border-bottom: 1.5px dashed var(--line-strong); }
+.reading-band strong { font-size: var(--text-sm); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.reading-band small { font-size: var(--text-xs); color: var(--secondary); }
+.reading-paper { flex: 1; padding: 20px 20px 4px;
+  background: repeating-linear-gradient(to bottom, transparent 0 31px, color-mix(in oklab, var(--ochre) 16%, transparent) 31px 32px) local,
+  color-mix(in oklab, var(--ochre) 6%, var(--panel)); }
+/* Faces faded like old photos, bubbles pasted on the page, and no live marks: a model change happened then, not now. */
+.reading-paper :is(.message-speaker img, .message-you img) { filter: grayscale(0.55) sepia(0.2); }
+.reading-paper .chat-message.agent.gutter > :is(p:not(.message-reads), .message-rich), .reading-paper .chat-message.user > p {
+  background: var(--panel); border: 1px solid color-mix(in oklab, var(--ochre) 30%, var(--line)); }
+.reading-paper .chat-message.user > p { background: color-mix(in oklab, var(--ochre) 10%, var(--panel)); }
+.reading-paper .message-switch { display: none; }
+/* The band already says the first day. */
+.reading-paper > .chat-message:first-child[data-day]::before { display: none; }
+/* Where the box was: what came of it, and Back to now. */
+.reading-end { display: flex; align-items: center; gap: 12px; margin: 0 16px 16px; padding: 8px 8px 8px 14px; border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-card); font-size: var(--text-sm); color: var(--secondary); }
+.reading-end > p { flex: 1; min-width: 0; margin: 0; }
+.reading-end strong { color: var(--ink); font-weight: 600; }
+.reading-end small { display: block; font-size: var(--text-xs); color: var(--muted); }
+.reading-end > .primary-button { flex: none; }
+@media (prefers-reduced-motion: reduce) {
+  .reading-leaf { animation: none; }
+}

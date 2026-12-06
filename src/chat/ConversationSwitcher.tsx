@@ -1,12 +1,12 @@
 // A chat's conversations (agents-design D28, D29): the header's title opens them as a list, this chat's only (whatever
 // sits under a tab belongs to that tab, D19), what waits on you first and then by age, each saying what came of it.
-// Picking an earlier one reads it on its own (`useReading`), with the reading bar in place of the message box (`ReadingBar`).
+// Picking an earlier one reads it on its own (`useReading`), as a calendar leaf torn from the row (`Leaves.tsx`, D94).
 import { useState } from "react";
 import { Menu } from "@base-ui/react/menu";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, History, NotebookText, Search, SquarePen } from "lucide-react";
+import { ChevronDown, History, NotebookText, Search, SquarePen } from "lucide-react";
 import { dayLabel, formatDate, locale } from "../dates.ts";
 import type { ChatMessage } from "../model.ts";
-import { Picker, Tip } from "../Popups.tsx";
+import { Picker } from "../Popups.tsx";
 import { groupLogbook, outcomeOf } from "../chatsPage/logbook.ts";
 import type { Sitting } from "../sittings.ts";
 
@@ -23,14 +23,6 @@ export function useReading(threadId: string, sittings: Sitting[], sessionStart: 
 }
 
 /** When a conversation last moved: the time today, "Yesterday", else the date. */
-/** The conversation New folded away (D28), named, one step back: a tab hanging from the header's lower edge (D93); a tap reads it on its own. */
-export function PreviousTab({ sitting, now, onRead }: { sitting: Sitting; now: number; onRead: (start: number) => void }) {
-  return (
-    <div className="chat-previous"><button type="button" onClick={() => onRead(sitting.start)}>
-      <ChevronUp size={14} aria-hidden="true" />Previous: <strong>{sitting.title}</strong><small>{whenOf(sitting.at, now)}</small></button></div>
-  );
-}
-
 export function whenOf(at: string | undefined, now: number) {
   const day = dayLabel(at, now);
   return day === "Today" && at ? formatDate(new Date(at), { hour: "2-digit", minute: "2-digit" }) : day;
@@ -105,39 +97,5 @@ export function ConversationSwitcher({ sittings, messages, sessionStart, reading
         </Menu.Item>
       </Menu.List>
     </Picker>
-  );
-}
-
-/**
- * Takes the message box's place while an earlier conversation is on screen: agents start each conversation fresh, so
- * you write in the current one. The arrows step to the conversation before or after; past the newest, back to now.
- */
-export function ReadingBar({ past, reading, now, who, onRead }: {
-  /** Earlier conversations, oldest first. */
-  past: Sitting[];
-  reading: Sitting;
-  now: number;
-  /** Who starts fresh: the agent's name, or "Everyone here" in a room. */
-  who: string;
-  onRead: (start: number | null) => void;
-}) {
-  const index = past.findIndex((sitting) => sitting.start === reading.start);
-  const older = past[index - 1];
-  const newer = past[index + 1];
-  const day = dayLabel(reading.at, now);
-  const from = day === "Today" || day === "Yesterday" ? day.toLocaleLowerCase(locale) : day === "Earlier" ? "a while ago" : day;
-  return (
-    <div className="reading-bar" role="region" aria-label="Reading an earlier conversation">
-      <History size={16} aria-hidden="true" />
-      <p>Reading <strong>{reading.title}</strong>, from {from}. {who} starts each conversation fresh, so you write in the current one.</p>
-      <span className="reading-step">
-        <Tip label={older ? `Older: ${older.title}` : "This is the first conversation"}><button type="button" className="icon-button" aria-label="Older conversation" disabled={!older}
-          onClick={() => older && onRead(older.start)}><ChevronLeft size={16} /></button></Tip>
-        <small>{index + 1} of {past.length}</small>
-        <Tip label={newer ? `Newer: ${newer.title}` : "Back to the current conversation"}><button type="button" className="icon-button" aria-label="Newer conversation"
-          onClick={() => onRead(newer ? newer.start : null)}><ChevronRight size={16} /></button></Tip>
-      </span>
-      <button type="button" className="primary-button" onClick={() => onRead(null)}>Back to now</button>
-    </div>
   );
 }

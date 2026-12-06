@@ -94,8 +94,8 @@ button.assignment-chip:hover { background: color-mix(in oklab, var(--hue) 22%, v
 .chat-topbar > .tabs { flex: 0 1 auto; }
 .chat-topbar .topbar-actions { align-self: stretch; margin-left: auto; }
 .chat-picker-button { position: relative; flex: none; margin-left: 4px; }
-/* The reading bar lines up with the conversation's width, like the box it replaces. */
-.agent-panel-embedded > .reading-bar { margin-inline: max(20px, calc((100% - 860px) / 2)); }
+/* What came of a conversation you read lines up with the conversation's width, like the box it replaces (D94). */
+.agent-panel-embedded > .reading-end { margin-inline: max(20px, calc((100% - 860px) / 2)); }
 .chat-picker { width: min(400px, calc(100vw - 32px)); max-height: min(580px, 75vh, var(--available-height)); }
 .chat-list-empty { padding: 14px 10px; font-size: var(--text-sm); color: var(--muted); }
 .chat-picker .chats-search { margin: 2px 2px 4px; }

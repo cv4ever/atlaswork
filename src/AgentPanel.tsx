@@ -30,7 +30,8 @@ import { Typing } from "./chat/Typing.tsx";
 import type { Step } from "./room/types.ts";
 import { transcriptWindow } from "./chat/transcriptWindow.ts";
 import { useTranscriptScroll } from "./chat/useTranscriptScroll.ts";
-import { ConversationSwitcher, PreviousTab, ReadingBar, summaryOf, useReading, whenOf } from "./chat/ConversationSwitcher.tsx";
+import { ConversationSwitcher, summaryOf, useReading, whenOf } from "./chat/ConversationSwitcher.tsx";
+import { ConversationLeaves, ReadingEnd, ReadingLeaf } from "./chat/Leaves.tsx";
 
 /** An agent's colour, for its bubble's tint (D93): its chat's, which is its home domain's hue (none: a neutral tint); Atlas when none is named. */
 const hueIn = (chats: ChatEntry[], agentId = "atlas") => chats.find((entry) => entry.id === `agent:${agentId}`)?.hue;
@@ -170,15 +171,12 @@ export default function AgentPanel(props: {
   const keptIds = kept.thread === thread.id ? kept.ids : [];
   const { first, hidden, newlyKept, shown } = transcriptWindow({ thread, needle, jumpTo, reading, keptIds });
   if (kept.thread !== thread.id || newlyKept.length) setKept({ thread: thread.id, ids: [...keptIds, ...newlyKept] });
-  // The conversation folded away by New conversation, one step back from where the chat starts now.
-  const folded = hidden > 0 && !reading ? sittings.findLast((sitting) => sitting.start < hidden) : undefined;
   // Who shows typing: a reply on this page, else one the agent function is still writing for you.
   const typing = thinking ?? awaited;
   const { showWaiting } = useTranscriptScroll(transcript, { thread, thinking: typing ?? null, needle, findIndex, jumpTo });
   // Agents a message of yours asked who never answered it (a failed reply, or a reload cut it off); hidden while anyone
   // replies here, and for a message the agent function is still answering (D72).
-  const missed = (message: ChatMessage) => thinking || finishing?.includes(message.id) ? []
-    : current.agents.filter((agent) => message.awaiting?.includes(agent.id));
+  const missed = (message: ChatMessage) => thinking || finishing?.includes(message.id) ? [] : current.agents.filter((it) => message.awaiting?.includes(it.id));
   const retryId = retryable(thread, sessionStart)?.id;
   // An agent's offered answers stay tappable until you write again, by tapping or typing.
   const lastWritten = thread.messages.findLastIndex((message) => message.role === "user");
@@ -197,6 +195,24 @@ export default function AgentPanel(props: {
       title={reading?.title ?? topic ?? "New conversation"} fresh={!reading && !topic} now={now} label={current.label}
       canNew={canNew && !thinking} onNew={onNewSession} onRead={onRead} onLogbook={onShowAll} />
   );
+  const rows = shown.map((index, position) => {
+    const message = thread.messages[index];
+    const day = days[index];
+    const previous = shown[position - 1];
+    const newDay = previous === undefined || days[previous] !== day;
+    const before = previous === undefined ? undefined : thread.messages[previous];
+    // The divider marks a chosen fresh start, unless the chat begins there now that it's cleared.
+    const opens = index > 0 && starts.has(index) && !(hidden && index === hidden) && index !== reading?.start;
+    // Back-to-back messages from one voice on one day drop the repeated name, like a chat app.
+    const grouped = !newDay && !opens && !message.routine && before?.role === message.role && before.agentId === message.agentId;
+    return (
+      <MessageRow key={message.id} thread={thread} index={index} place={{ day, newDay, opens, grouped, gutter: message.role === "agent" }} speaker={speaker}
+        needle={needle} readOnly={current.readOnly} busy={!!thinking} chipsOpen={index > lastWritten && !thinking} you={you}
+        hue={hueIn(chats, message.agentId)}
+        silent={message.role === "user" ? missed(message) : []} retry={message.id === retryId} engine={engine} today={today} actions={props}
+        left={allowance ? Math.max(0, allowance.cap - allowance.used) : undefined} readBy={index === lastWritten && !reading ? reader : undefined} />
+    );
+  });
 
   return (
     // Ctrl/Cmd+F inside the Chats page's conversation searches it instead of the browser page.
@@ -212,35 +228,19 @@ export default function AgentPanel(props: {
         onFind={() => (find ? setFind(null) : openFind())} onNewSession={thinking ? undefined : onNewSession} onExpand={onExpand} onClose={onClose}
         onList={props.onList} />
       {find && <FindBar find={find} found={found} current={findIndex} onFind={setFind} onEscape={() => { setFind(null); composer.current?.focus(); }} />}
-      {folded && <PreviousTab sitting={folded} now={now} onRead={onRead} />}
+      {/* Earlier conversations as calendar leaves (D94): folded to stubs in the live chat, open while one is read. */}
+      {past.length > 0 && <ConversationLeaves past={past} reading={reading} messages={thread.messages} now={now} onRead={onRead} />}
       <div className="agent-transcript" ref={transcript} aria-live="polite" aria-relevant="additions">
         {/* The welcome belongs to an empty chat: once anything is written it's gone (D93). */}
         {!reading && !shown.length && !typing && <Welcome agent={room ? undefined : current.agents[0]} welcome={welcome} />}
         {first > 0 && !hidden && !reading && <button className="chat-earlier" onClick={onShowAll}><MessagesSquare size={14} />{first.toLocaleString(locale)} earlier messages</button>}
-        {shown.map((index, position) => {
-          const message = thread.messages[index];
-          const day = days[index];
-          const previous = shown[position - 1];
-          const newDay = previous === undefined || days[previous] !== day;
-          const before = previous === undefined ? undefined : thread.messages[previous];
-          // The divider marks a chosen fresh start, unless the chat begins there now that it's cleared.
-          const opens = index > 0 && starts.has(index) && !(hidden && index === hidden) && index !== reading?.start;
-          // Back-to-back messages from one voice on one day drop the repeated name, like a chat app.
-          const grouped = !newDay && !opens && !message.routine && before?.role === message.role && before.agentId === message.agentId;
-          return (
-            <MessageRow key={message.id} thread={thread} index={index} place={{ day, newDay, opens, grouped, gutter: message.role === "agent" }} speaker={speaker}
-              needle={needle} readOnly={current.readOnly} busy={!!thinking} chipsOpen={index > lastWritten && !thinking} you={you}
-              hue={hueIn(chats, message.agentId)}
-              silent={message.role === "user" ? missed(message) : []} retry={message.id === retryId} engine={engine} today={today}
-              left={allowance ? Math.max(0, allowance.cap - allowance.used) : undefined} readBy={index === lastWritten ? reader : undefined} actions={props} />
-          );
-        })}
+        {reading ? <ReadingLeaf sitting={reading}>{rows}</ReadingLeaf> : rows}
         {thread.messages.length > 0 && session.clear && !hidden && !reading && (
           <div className="session-break"><span>New conversation</span><small>Your next message starts it</small></div>
         )}
         {typing && !reading && <Typing agent={typing} hue={hueIn(chats, typing.id)} steps={progress} />}
       </div>
-      {reading ? <ReadingBar past={past} reading={reading} now={now} who={room ? "Everyone here" : current.label} onRead={onRead} />
+      {reading ? <ReadingEnd sitting={reading} messages={thread.messages} now={now} who={room ? "Everyone here" : current.label} onRead={onRead} />
         // The box takes the panel's own props by name (engine, draft, the note and model callbacks); only these are its own.
         : <Composer {...props} composer={composer} failure={thread.messages.findLast((message) => message.role === "user")?.failure}
           wroteOnScreen={shown.some((index) => thread.messages[index].role === "user")} />}
