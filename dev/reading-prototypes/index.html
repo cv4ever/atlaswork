@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="stylesheet" href="../chat-voices-prototypes/prototypes.css" />
+    <link rel="stylesheet" href="./reading.css" />
+    <title>Reading an earlier conversation · Atlaswork mockups</title>
+  </head>
+  <body>
+    <main class="page">
+      <h1>Reading an earlier conversation</h1>
+      <p class="lede">Your screenshot: the Previous tab opens an old conversation that looks exactly like the live one. Three ways to make "this is the past" obvious at a glance, each live: page through with the arrows, go back to now, continue it. Frames are the Chats page at its real width.</p>
+
+      <ul class="findings">
+        <li><span class="code">F1</span><b>Nothing above the fold says "old".</b> The paper, header, faces and bubbles are the live chat's; only a grey bar at the foot differs.</li>
+        <li><span class="code">F2</span><b>The bar is a sentence to read.</b> 17 words, then "15 of 15" and Back to now, all at the bottom edge where the eye arrives last.</li>
+        <li><span class="code">F3</span><b>Live marks stay on.</b> "Seen", "now on GPT-6.2 Sol" and Today read as happening now.</li>
+        <li><span class="code">F4</span><b>"15 of 15" is a number, not a place.</b> It doesn't say when the others were or what came of them.</li>
+      </ul>
+
+      <div class="toolbar" role="group" aria-label="Show">
+        <span>Mode</span>
+        <span class="seg"><button data-theme-pick="light" aria-pressed="true">Light</button><button data-theme-pick="dark" aria-pressed="false">Dark</button></span>
+        <button class="quiet" data-reset>Reset the demos</button>
+      </div>
+
+      <h2>O1 · Pressed into the album <span class="rec">Recommended</span></h2>
+      <ul class="tradeoffs"><li><b>For:</b> the whole conversation changes material: it sits on an older, ruled page with a date stamp inked across its top, the faces faded like old photos, and the live marks (Seen, model stamps) gone. The header turns into a reading ribbon: Back to now first, then the date. The box's place says what came of it, with Continue it.</li><li><b>Against:</b> the least spatial of the three; you see it's old, but not where it sits among the others.</li></ul>
+      <div class="frames" data-frame="o1"></div>
+
+      <h2>O2 · A page lifted out of the notebook</h2>
+      <ul class="tradeoffs"><li><b>For:</b> the old conversation lifts out over the live chat as a page from a stack (the edges show how many there are), with big arrows on its sides that turn the page. The live chat stays dimmed behind it, so "now" is literally underneath; Esc or the × drops the page back.</li><li><b>Against:</b> a layer over the chat; long conversations scroll inside the page.</li></ul>
+      <div class="frames" data-frame="o2"></div>
+
+      <h2>O3 · Calendar leaves along the top</h2>
+      <ul class="tradeoffs"><li><b>For:</b> every conversation is a tear-off leaf under the header (day, title, what came of it), Now at the end in the accent. The one you're reading is torn out and tilted, and its transcript wears a dashed frame labelled with its day. Answers F4: you see when each one was.</li><li><b>Against:</b> one more row of height; past seven or so leaves the row scrolls sideways.</li></ul>
+      <div class="frames" data-frame="o3"></div>
+
+      <h2>Extras, pick any</h2>
+      <ul class="extras">
+        <li><span class="code">X1</span> <b>Continue it.</b> Starts a new conversation that hands Atlas this one to pick up from, so an old thread is never a dead end.</li>
+        <li><span class="code">X2</span> <b>Relative time on the stamp.</b> "Sun 29 Nov · a week ago" instead of the date alone.</li>
+        <li><span class="code">X3</span> <b>Arrow keys turn conversations</b> while reading; Esc goes back to now.</li>
+        <li><span class="code">X4</span> <b>What came of it</b> in the box's place: "3 tasks added · 1 still open", each a link to the task.</li>
+      </ul>
+    </main>
+    <script src="./icons.js"></script>
+    <script src="./reading.js"></script>
+  </body>
+</html>
