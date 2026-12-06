@@ -1,6 +1,6 @@
 // The directory pages: Domains, the selected domain's Projects as garden beds, the Archive, and the Library.
 import type { CSSProperties, ReactNode } from "react";
-import { Archive, ArrowRight, ChevronRight, CircleCheck, FolderOpen, Link2, MessageCircle, Pencil, Plus, RotateCcw, Search, Sprout,
+import { Archive, ArrowRight, ChevronRight, CircleCheck, CircleHelp, FolderOpen, Link2, MessageCircle, Pencil, Plus, RotateCcw, Search,
   Trash2, UserPlus } from "lucide-react";
 import { Menu } from "@base-ui/react/menu";
 import { AvatarStack } from "./AvatarStack.tsx";
@@ -11,11 +11,12 @@ import { atlasId, kindLabels, kindOf, noteTitle } from "./model.ts";
 import { usePortraitSrc } from "./crewStyle.ts";
 import { projectInk } from "./look.ts";
 import type { Task } from "./model.ts";
-import { suggestedDomains } from "./onboarding.ts";
+import { addDays } from "./dates.ts";
 import { PageBand } from "./PageBand.tsx";
 import { byPressure, paceOf } from "./pace.ts";
 import Plant from "./Plant.tsx";
-import { dueWords } from "./pageGrid/due.ts";
+import { byDue } from "./pageGrid/due.ts";
+import { TaskRows } from "./pageGrid/TaskRows.tsx";
 import { datesAhead, inWords, isPerson, peopleOf } from "./people.ts";
 import { PersonFace } from "./PersonFace.tsx";
 import { PersonPage } from "./PersonPage.tsx";
@@ -25,7 +26,12 @@ import { presenceLabel } from "./shell/RosterRow.tsx";
 import * as workspace from "./workspace.ts";
 import { Emblem } from "./Emblem.tsx";
 
-/** Every domain as a card that answers "where do I go next?": its projects with their progress, what's late, what's next. */
+/**
+ * Every domain as a seed packet on a warm ground (Carlos's P3 of 2026-12-06): its colour on a band with a pinked edge,
+ * the keeper's face as a stamp, its projects as a row of plants, its most pressing step to tick, and one line of
+ * totals. Packets lean a hair and lift under the pointer. Over them, this week's balance: what was ticked in each
+ * domain since Monday; the garden explainer waits behind "?".
+ */
 export function DomainsPage() {
   const portraitSrc = usePortraitSrc();
   const { actions } = useApp();
@@ -40,20 +46,41 @@ export function DomainsPage() {
   const isLate = (task: Task) => !task.done && !!task.due && task.due < today;
   const open = tasks.filter((task) => !task.done);
   const late = open.filter(isLate).length;
-  const projectCount = domains.reduce((sum, domain) => sum + domain.projects.length, 0);
-  const names = new Set(domains.map((domain) => domain.name.toLocaleLowerCase()));
-  const suggestions = suggestedDomains.filter((domain) => !names.has(domain.name.toLocaleLowerCase())).slice(0, 6);
+  // This week's balance: tasks ticked since Monday (its last change is the tick), by domain.
+  const monday = addDays(today, -((new Date(`${today}T12:00:00`).getDay() + 6) % 7));
+  const week = domains.map((domain) => ({ domain, count: tasks.filter((task) => task.domain === domain.name && task.done && !!task.updatedAt
+    && new Date(task.updatedAt).toLocaleDateString("en-CA") >= monday).length }));
+  const ticked = week.reduce((sum, entry) => sum + entry.count, 0);
+  const most = Math.max(...week.map((entry) => entry.count)), least = Math.min(...week.map((entry) => entry.count));
+  const namesAt = (count: number) => new Intl.ListFormat("en-GB").format(week.filter((entry) => entry.count === count).map((entry) => entry.domain.name));
   return (
     <div className="collection-page">
       <PageBand title="Domains"
-        line={<>{plural(domains.length, "domain")} · {plural(projectCount, "project")} · {plural(open.length, "open task")}{late > 0 && <>, <span data-late>{late} late</span></>}</>}
-        actions={<button className="primary-button" onClick={() => actions.newDomain()}><Plus size={16} />Plant a domain</button>} />
+        line={<span className="domains-week">
+          {ticked > 0 && <span className="domains-week-bar" role="img" aria-label={week.map(({ domain, count }) => `${domain.name} ${count}`).join(", ")}>
+            {week.filter((entry) => entry.count).map(({ domain, count }) => (
+              <Tip key={domain.name} label={`${domain.name}: ${plural(count, "task")} done this week`}>
+                <span style={{ flexGrow: count, ...domain.hue && { "--hue": domain.hue } } as CSSProperties} /></Tip>
+            ))}</span>}
+          <span>{ticked ? <><strong>{ticked} done this week</strong>{week.length > 1 && most !== least && ` · most in ${namesAt(most)}, least in ${namesAt(least)}`}</>
+            : "Nothing ticked yet this week"} · {open.length} open{late > 0 && <>, <span data-late>{late} late</span></>}</span>
+        </span>}
+        actions={<>
+          <Tip label="What's a domain?"><button type="button" className="icon-button" popoverTarget="domains-about" aria-label="What's a domain?"
+            style={{ anchorName: "--domains-about" } as CSSProperties}><CircleHelp size={18} /></button></Tip>
+          <section id="domains-about" popover="auto" className="view-menu domains-about" aria-label="What's a domain?" style={{ positionAnchor: "--domains-about" } as CSSProperties}>
+            <strong>A domain is a garden. A project is something you grow.</strong>
+            <p>Tasks and resources live in a domain, or in one of its projects. Resources can also live in a Library topic, outside every
+              domain. Anything without a home starts in {first}.</p>
+          </section>
+          <button className="primary-button" onClick={() => actions.newDomain()}><Plus size={16} />Plant a domain</button>
+        </>} />
       <div className="domain-directory">
         {domains.map((domain) => {
           const own = tasks.filter((task) => task.domain === domain.name);
           const done = own.filter((task) => task.done).length;
           const lateHere = own.filter(isLate).length;
-          const next = own.filter((task) => !task.done && task.due && task.due >= today).map((task) => task.due!).sort()[0];
+          const next = own.filter((task) => !task.done).sort(byDue)[0];
           // Who answers here: the domain's steward, else Atlas (agents-design D6). Its face carries the roster's presence and unread.
           const steward = crews.stewardOf(data, domain.name);
           const who = steward ?? atlas;
@@ -66,7 +93,7 @@ export function DomainsPage() {
           const rows = byPressure(domain.projects, own, today);
           const hidden = rows.length - shownProjects;
           return (
-            <section className="domain-card" key={domain.name} style={{ "--hue": domain.hue } as CSSProperties}>
+            <section className="domain-card" key={domain.name} style={domain.hue ? { "--hue": domain.hue } as CSSProperties : undefined}>
               <div className="domain-card-heading"><span className="domain-mark" aria-hidden="true"><Emblem emoji={domain.emoji} /></span>
                 {/* The heading button stretches over the whole card; inner controls sit above it. */}
                 <button className="domain-card-open" onClick={() => actions.openTab(domainKey(domain.name))}>
@@ -81,7 +108,6 @@ export function DomainsPage() {
                       <span className="domain-steward-face"><img src={portraitSrc(who)} alt="" />
                         {status && <span className="roster-presence" data-kind={row!.presence.kind} />}
                         {row && row.unread > 0 && <span className="strip-unread">{row.unread}</span>}</span>
-                      <span>{who.name}</span>
                     </button>
                   );
                   if (steward) return <Tip label={stewardLabel}>{face}</Tip>;
@@ -102,54 +128,44 @@ export function DomainsPage() {
                   );
                 })()}
               </div>
-              <div className="domain-projects">{rows.slice(0, shownProjects).map(({ project, pace, behind, finished, stalled }) => (
-                <div key={project.id} className="domain-project">
-                  <button onClick={() => actions.openTab(tabKey({ kind: "project", id: project.id }))}>
-                    <span className="domain-project-plant" title={pace.stage.label} aria-hidden="true"><Plant stage={pace.stage} /></span>
-                    <span>{project.title}</span>
-                    <small data-late={behind > 0 || pace.behind || stalled || undefined}>
-                      {behind ? `${behind} late` : pace.behind ? "Behind" : stalled ? "No next step" : finished ? "Done" : `${pace.done} of ${pace.total} done`}</small>
-                    <ChevronRight size={16} />
-                  </button>
-                  {stalled && <Tip label="Add a step"><button className="icon-button domain-project-step" aria-label={`Add a step to ${project.title}`} onClick={() => actions.newTask(project.id)}><Plus size={14} /></button></Tip>}
-                </div>
-              ))}
-              {hidden > 0 && <button className="domain-projects-more" onClick={() => actions.openTab(domainKey(domain.name))}>
-                {hidden} more in {domain.name}<ArrowRight size={14} /></button>}
-              {!domain.projects.length && (
-                <button className="domain-first-project" onClick={() => actions.newProject(domain.name)}>
-                  <Plus size={16} /><span>Start a first project</span></button>
-              )}</div>
+              {/* The projects as a row of plants, each named under it; its state is the tooltip, and a late, behind or
+                  stalled one names itself in clay. */}
+              <ul className="domain-plants">
+                {rows.slice(0, shownProjects).map(({ project, pace, behind, finished, stalled }) => {
+                  const state = behind ? `${behind} late` : pace.behind ? "Behind" : stalled ? "No next step" : finished ? "Done" : `${pace.done} of ${pace.total} done`;
+                  return (
+                    <li key={project.id}><Tip label={`${project.title}: ${state}`}>
+                      <button onClick={() => actions.openTab(tabKey({ kind: "project", id: project.id }))}>
+                        <span className="domain-project-plant" aria-hidden="true"><Plant stage={pace.stage} /></span>
+                        <small data-late={behind > 0 || pace.behind || stalled || undefined}>{project.title}</small>
+                      </button></Tip></li>
+                  );
+                })}
+                {hidden > 0 && <li><Tip label={`${plural(hidden, "more project")} in ${domain.name}`}>
+                  <button className="domain-plants-more" onClick={() => actions.openTab(domainKey(domain.name))}>+{hidden}</button></Tip></li>}
+                {!domain.projects.length && <li className="domain-plants-first"><button onClick={() => actions.newProject(domain.name)}>
+                  <Plus size={16} /><span>Start a first project</span></button></li>}
+              </ul>
+              {next && <TaskRows tasks={[next]} limit={1} among={own} />}
               <footer className="domain-card-foot">
-                <span className="progress-track" role="img" aria-label={`${done} of ${own.length} tasks done`}>
-                  <span style={{ transform: `scaleX(${own.length ? done / own.length : 0})` }} /></span>
-                <span>{own.length ? `${done} of ${plural(own.length, "task")} done` : "No tasks yet"}
-                  {lateHere > 0 ? <> · <span data-late>{lateHere} late</span></> : next ? ` · next due ${dueWords(next, today)}` : ""}</span>
+                {plural(domain.projects.length, "project")} · {own.length ? `${done} of ${plural(own.length, "task")} done` : "No tasks yet"}
+                {lateHere > 0 && <> · <span data-late>{lateHere} late</span></>}
               </footer>
             </section>
           );
         })}
-        <section className="domain-card domain-card-new">
-          <div className="domain-card-heading"><span className="domain-mark" aria-hidden="true"><Plus size={24} /></span>
-            <button className="domain-card-open" onClick={() => actions.newDomain()}>
-              <h2>Plant a domain</h2><p>{suggestions.length ? "Pick a common one, or name your own." : "Name another part of your life."}</p>
-            </button>
-          </div>
-          {suggestions.length > 0 && <div className="domain-suggestions">
-            {suggestions.map((domain) => (
-              <Tip key={domain.name} label={domain.intention}><button style={{ "--hue": domain.hue } as CSSProperties}
-                onClick={() => actions.newDomain(domain)}><span aria-hidden="true"><Emblem emoji={domain.emoji} /></span>{domain.name}</button></Tip>
-            ))}
-          </div>}
-        </section>
+        <button type="button" className="domain-card domain-card-new" onClick={() => actions.newDomain()}>
+          <span className="domain-card-new-plus" aria-hidden="true"><Plus size={18} /></span>
+          <strong>Plant a domain</strong>
+          <small>A blank packet. Common ones wait inside.</small>
+        </button>
       </div>
-      <aside className="world-guide"><Sprout size={32} strokeWidth={1.2} /><div><h2>A domain is a garden. A project is something you grow.</h2><p>Tasks and resources live in a domain, or in one of its projects. Resources can also live in a Library topic, outside every domain. Anything without a home starts in {first}.</p></div></aside>
     </div>
   );
 }
 
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
-/** Project rows a domain card lists before "N more". */
+/** Project plants a domain card shows before "+N". */
 const shownProjects = 4;
 
 /** The selected domain's projects as garden beds; each plant grows with its share of finished tasks. */

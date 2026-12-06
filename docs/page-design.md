@@ -51,6 +51,18 @@ adding a new one.
   styled as the domain's sections (`.masthead-tabs`, shared). Today (its hero), the Chats page (its tab bar; the
   Logbook's search header) and Settings (a dialog) keep their own heads.
   Phones put the intention under the name and give the tabs the full width without their icons.
+- Domains page (`DomainsPage` in `DirectoryPages.tsx`, Carlos's P3 of 2026-12-06): the plain band's line is this
+  week's balance, one bar of the domains' colours sized by the tasks ticked in each since Monday (a segment's count in
+  its tooltip; no bar before the first tick), then "13 done this week · most in Career, least in Everyday and Finance ·
+  31 open, 4 late". The garden explainer waits behind a "?" icon's popover beside Plant a domain. Under it, the
+  domains as seed packets on a warm ground (the ochre at 14% on the panel): each packet leans a hair, every third
+  sits higher, and it straightens and lifts 8px under the pointer or focus (flat on phones and with reduced motion).
+  A packet: a band of its colour with a pinked lower edge, the emblem, the name with the edit pencil on hover and two
+  lines of intention, the keeper's face as a stamp (round, white edge, dashed ring in the domain's colour, tilted;
+  presence and unread on it; Atlas faded while nobody looks after it, opening the keeper picker); the projects as a
+  row of plants, most pressing first, each named under it (late, behind or stalled in clay, the state in the tooltip),
+  four then "+n"; the domain's most pressing open step as a task row to tick; one line of totals. Plant a domain is a
+  blank dashed packet; the common domains wait in its dialog.
 - Project dialog (start or edit, `ProjectDialog` in `dialogs/ProjectDialog.tsx`, D62): the domain dialog's seed packet in the
   project's colour (`.domain-preview`: the colour seed, the name, why it matters). Editing, a pace line under it
   (stage chip, bar, "1 of 4 steps done · next due Tue 17 Nov"). Then one row of facts (`.project-facts`), each a chip
