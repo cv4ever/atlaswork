@@ -7,7 +7,7 @@ export type Release = { day: string; title: string; changes: string[] };
 export const changelog: Release[] = [
   {
     day: "2026-12-06",
-    title: "Answers you can see at a glance, and domains that show what's growing",
+    title: "Answers you can see at a glance, domains that show what's growing, and faces in every chat",
     changes: [
       "Ask an agent about your computers and it shows a card for each one: memory and every drive as a bar, ochre when it runs tight and clay when it's nearly full. The card stays current while it's on screen.",
       "When an answer rests on numbers from the web or a file, the agent draws them as bars, a meter, a line or a table, marks your budget or goal, and says in a sentence what they mean.",
@@ -18,6 +18,10 @@ export const changelog: Release[] = [
       "A domain's Overview opens with its projects as cards, each with how it's going and its next step to tick, and a New project card. Beside them its agent suggests what to start next, or asks for another idea. Tasks and Resources live in their own tabs.",
       "Finished projects stand in bloom on a shelf under the cards, each in its own colour.",
       "The Domains page shows each domain as a seed packet: its projects as a row of plants, its most pressing task to tick, and its agent's face to chat. The bar at the top shows how many tasks you ticked in each domain this week.",
+      "In chat, every reply shows its agent's face and name beside it, in a bubble of the agent's colour, and your messages show your picture. Click your face to change it.",
+      "An empty chat opens with a short hello: Atlas asks what's on your plate this week. Once you write, the hello steps aside.",
+      "Under your latest message, the agent who has it shows its face and \"Seen\".",
+      "After New conversation, the last one waits as a small Previous tab under the chat's title.",
     ],
   },
   {
