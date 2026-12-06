@@ -64,8 +64,9 @@ adding a new one.
   the state in the tooltip), four then "+n"; the domain's most pressing open step as a task row to tick; one line of
   totals. A domain with open work and no task added, changed or ticked for 14 days wilts: its plants droop and fade,
   and under the step its keeper says "Finance has been quiet for 16 days. One small step?". Packets move by dragging
-  (the one under the pointer gets a dashed outline and steps aside) or Alt and an arrow key on a focused packet; the
-  top bar follows the order, and the default domain stays first and cannot be moved. Plant a domain is a blank dashed
+  (a grip shows on hover; the carried one fades and the one it would replace gets a dashed outline; dropped, it takes
+  that one's place) or Alt and an arrow key on a focused packet; the top bar follows the order, and the default domain
+  stays first and cannot be moved (dropped on it, a packet lands right after it). Plant a domain is a blank dashed
   packet; the common domains wait in its dialog. Phones: one column, no intention or totals line, Plant a domain as
   one slim row.
 - Project dialog (start or edit, `ProjectDialog` in `dialogs/ProjectDialog.tsx`, D62): the domain dialog's seed packet in the

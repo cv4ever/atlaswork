@@ -35,12 +35,15 @@
 @media (max-width: 640px), (prefers-reduced-motion: reduce) {
   .domain-card, .domain-card:nth-child(even), .domain-card:nth-child(3n + 2), .domain-card:hover, .domain-card:focus-within { rotate: none; translate: none; }
 }
-/* Moving a packet: it can be picked up anywhere but on the default domain's; the packet under it gets a dashed outline
-   and steps aside toward where the moved one will land. */
+/* Moving a packet: it can be picked up anywhere but on the default domain's, and a grip on its top edge shows on
+   hover; it fades while carried, and the packet it would take the place of gets a dashed outline. */
 .domain-card[draggable="true"] { cursor: grab; }
+.domain-card[data-dragging] { opacity: 0.45; }
 .domain-card[data-drop] { outline: 2px dashed var(--accent); outline-offset: 4px; }
-.domain-card[data-drop="before"] { translate: 10px 0; }
-.domain-card[data-drop="after"] { translate: -10px 0; }
+.domain-card-grip { position: absolute; top: 2px; left: 50%; translate: -50% 0; z-index: var(--layer-raised); display: grid; place-items: center; width: 32px; height: 14px;
+  color: var(--muted); cursor: grab; opacity: 0; rotate: 90deg; transition: opacity var(--motion-quick); }
+.domain-card:hover .domain-card-grip { opacity: 1; }
+@media (hover: none), (max-width: 640px) { .domain-card-grip { display: none; } }
 /* A domain left alone for two weeks with open work wilts: its plants droop and fade, and its keeper asks for one small step. */
 .domain-card[data-quiet] .domain-project-plant .plant { transform-origin: 50% 90%; rotate: 16deg; filter: saturate(0.5); opacity: 0.8; }
 .domain-card[data-quiet] .domain-plants li:nth-child(even) .plant { rotate: -14deg; }

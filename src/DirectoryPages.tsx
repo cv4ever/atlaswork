@@ -1,8 +1,8 @@
 // The directory pages: Domains, the selected domain's Projects as garden beds, the Archive, and the Library.
 import { useState } from "react";
 import type { CSSProperties, DragEvent, KeyboardEvent, ReactNode } from "react";
-import { Archive, ArrowRight, ChevronRight, CircleCheck, CircleHelp, FolderOpen, Link2, MessageCircle, Pencil, Plus, RotateCcw, Search,
-  Trash2, UserPlus } from "lucide-react";
+import { Archive, ArrowRight, ChevronRight, CircleCheck, CircleHelp, FolderOpen, GripVertical, Link2, MessageCircle, Pencil, Plus, RotateCcw,
+  Search, Trash2, UserPlus } from "lucide-react";
 import { Menu } from "@base-ui/react/menu";
 import { AvatarStack } from "./AvatarStack.tsx";
 import { Picker, Tip } from "./Popups.tsx";
@@ -29,39 +29,48 @@ import type { ShownDomain } from "./view.ts";
 import { Emblem } from "./Emblem.tsx";
 
 /**
- * Moving domain packets (Carlos, 2026-12-06): drag one onto another, or Alt and an arrow key on a focused one; the top
- * bar follows. The default domain (no hue) stays first and doesn't move. Gives the props a packet and its open button take.
+ * Moving domain packets (Carlos, 2026-12-06): drag one anywhere on it (a grip on hover shows it moves) onto another,
+ * and it takes that one's place; or Alt and an arrow key on a focused one. The top bar follows. The default domain (no
+ * hue) stays first and doesn't move; a packet dropped on it lands right after it. Gives the props a packet and its open
+ * button take.
  */
 function useDomainOrder(domains: ShownDomain[]) {
   const { actions } = useApp();
-  const [drop, setDrop] = useState<{ name: string; after: boolean } | null>(null);
+  const [drop, setDrop] = useState<string | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
   const order = domains.map((domain) => domain.name);
-  const move = (name: string, to: string, after: boolean) => {
+  // Dropped on another packet, the moved one takes its place: before it when moving back, after it when moving on.
+  const move = (name: string, to: string) => {
+    const after = order.indexOf(name) < order.indexOf(to) || !domains.find((domain) => domain.name === to)?.hue;
     const rest = order.filter((item) => item !== name);
     const at = rest.indexOf(to) + (after ? 1 : 0);
     actions.orderDomains([...rest.slice(0, at), name, ...rest.slice(at)]);
   };
-  const after = (event: DragEvent<HTMLElement>) => {
-    const box = event.currentTarget.getBoundingClientRect();
-    return event.clientX > box.left + box.width / 2;
-  };
-  const packet = (domain: ShownDomain) => !domain.hue ? {} : {
-    "data-drop": drop && drop.name === domain.name ? (drop.after ? "after" : "before") : undefined,
-    draggable: true,
-    onDragStart: (event: DragEvent<HTMLElement>) => { event.dataTransfer.setData(domainDrag, domain.name); event.dataTransfer.effectAllowed = "move"; },
+  const packet = (domain: ShownDomain) => ({
+    "data-drop": drop === domain.name || undefined,
+    "data-dragging": dragging === domain.name || undefined,
     onDragOver: (event: DragEvent<HTMLElement>) => {
-      if (!event.dataTransfer.types.includes(domainDrag)) return;
+      if (!dragging || dragging === domain.name) return;
       event.preventDefault();
-      setDrop({ name: domain.name, after: after(event) });
+      event.dataTransfer.dropEffect = "move";
+      setDrop(domain.name);
     },
     onDragLeave: (event: DragEvent<HTMLElement>) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDrop(null); },
     onDrop: (event: DragEvent<HTMLElement>) => {
-      const name = event.dataTransfer.getData(domainDrag);
+      event.preventDefault();
       setDrop(null);
-      if (name && name !== domain.name) move(name, domain.name, after(event));
+      if (dragging && dragging !== domain.name) move(dragging, domain.name);
     },
-    onDragEnd: () => setDrop(null),
-  };
+    ...domain.hue && {
+      draggable: true,
+      onDragStart: (event: DragEvent<HTMLElement>) => {
+        event.dataTransfer.setData("text/plain", domain.name);
+        event.dataTransfer.effectAllowed = "move";
+        setDragging(domain.name);
+      },
+      onDragEnd: () => { setDragging(null); setDrop(null); },
+    },
+  });
   const opener = (domain: ShownDomain) => !domain.hue ? {} : {
     "aria-keyshortcuts": "Alt+ArrowLeft Alt+ArrowRight",
     onKeyDown: (event: KeyboardEvent) => {
@@ -69,7 +78,7 @@ function useDomainOrder(domains: ShownDomain[]) {
       const at = order.indexOf(domain.name);
       if (!by || !domains[at + by]?.hue) return;
       event.preventDefault();
-      move(domain.name, order[at + by], by > 0);
+      move(domain.name, order[at + by]);
     },
   };
   return { packet, opener };
@@ -152,7 +161,10 @@ export function DomainsPage() {
           return (
             <section className="domain-card" key={domain.name} style={domain.hue ? { "--hue": domain.hue } as CSSProperties : undefined}
               data-quiet={quiet >= quietDays || undefined} {...packet(domain)}>
-              <div className="domain-card-heading"><span className="domain-mark" aria-hidden="true"><Emblem emoji={domain.emoji} /></span>
+              <div className="domain-card-heading">
+                {/* A grip on hover says the packet moves; the whole packet drags, the grip just shows where to hold it. */}
+                {domain.hue && <Tip label="Drag to move it. Or Alt and an arrow key"><span className="domain-card-grip"><GripVertical size={16} /></span></Tip>}
+                <span className="domain-mark" aria-hidden="true"><Emblem emoji={domain.emoji} /></span>
                 {/* The heading button stretches over the whole card; inner controls sit above it. */}
                 <button className="domain-card-open" onClick={() => actions.openTab(domainKey(domain.name))} {...opener(domain)}>
                   <h2>{domain.name}</h2>{domain.intention && <p>{domain.intention}</p>}
@@ -228,8 +240,6 @@ const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ?
 const shownProjects = 4;
 /** Days without a change before a domain with open work wilts and its keeper nudges. */
 const quietDays = 14;
-/** What a dragged domain packet carries. */
-const domainDrag = "text/atlaswork-domain";
 
 /** The selected domain's projects as garden beds; each plant grows with its share of finished tasks. */
 export function ProjectsPage() {
