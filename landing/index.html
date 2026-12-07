@@ -58,6 +58,16 @@
       "screenshot": "https://atlaswork.app/today.webp"
     },
     {
+      "@type": "VideoObject",
+      "name": "Atlaswork: a Sunday evening and a Monday morning",
+      "description": "Kin turns one sentence into a project, Atlas suggests a change you can apply or undo, plans Monday and checks in the next morning. Recorded in the app with real agent replies.",
+      "thumbnailUrl": "https://atlaswork.app/film.webp",
+      "contentUrl": "https://atlaswork.app/film.mp4",
+      "uploadDate": "2026-12-07",
+      "duration": "PT1M16S",
+      "publisher": { "@id": "https://atlaswork.app/#org" }
+    },
+    {
       "@type": "FAQPage",
       "mainEntity": [
         { "@type": "Question", "name": "What is Atlaswork?", "acceptedAnswer": { "@type": "Answer", "text": "Atlaswork is a personal workspace for notes, tasks and projects across the areas of your life, with an AI agent looking after each area. It runs in the browser on computers and phones and installs like an app. It is made in Portugal by Carlos Oliveira, and its source is open on GitHub under the AGPL-3.0 license." } },
@@ -142,6 +152,7 @@
   section figure { margin-top: 2.5rem; }
   .split figure { margin-top: 0; }
   .shot { border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 24px 70px #323c2924; background: var(--panel); }
+  video.shot { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
   figcaption { margin-top: .85rem; font-size: .92rem; color: var(--secondary); max-width: 60ch; }
 
   section { padding: 72px 0; border-top: 1px solid var(--line); }
@@ -218,6 +229,19 @@
       <li><img src="compass.webp" width="464" height="464" alt=""><span>Compass</span></li>
     </ul>
   </div>
+
+  <section>
+    <div class="wrap">
+      <h2>A Sunday evening and a Monday morning</h2>
+      <p class="lede">Kin turns one sentence into a project, Atlas suggests a change you can apply or undo, plans Monday with you, and checks in the next morning.</p>
+      <figure>
+        <video class="shot" controls preload="none" playsinline poster="film.webp" width="1920" height="1080" aria-describedby="film-caption">
+          <source src="film.mp4" type="video/mp4">
+        </video>
+        <figcaption id="film-caption">75 seconds, recorded in the app with real agent replies. One wait plays at 4× speed.</figcaption>
+      </figure>
+    </div>
+  </section>
 
   <section>
     <div class="wrap">

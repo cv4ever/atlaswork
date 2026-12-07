@@ -170,6 +170,8 @@ Chat and dialog close-ups are element crops taken by hand the same way, at devic
 Crop out anything only a signed-out preview shows, such as "No AI model is connected".
 On phones, `<picture>` swaps the desktop Today and project shots for the phone ones.
 `og.png` (1200×630) is the headline beside the Today shot, rendered from HTML in the browser.
+`film.mp4` is the 75-second product film under the hero, with `film.webp` (a frame of it) as its poster; it plays only when pressed (`preload="none"`).
+Replace both together, re-encoded for the web (H.264, CRF 24, `-movflags +faststart`, under 25 MB, the Pages file limit), and keep its VideoObject in the JSON-LD in step.
 `robots.txt`, `sitemap.xml`, `llms.txt` (a plain-text summary for AI answer engines) and the JSON-LD in `index.html` repeat only what the page says; update them with its copy.
 `404.html` makes Pages answer unknown paths with a real 404 instead of the home page.
 
